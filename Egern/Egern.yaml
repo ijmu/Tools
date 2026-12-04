@@ -1,0 +1,538 @@
+ipv6: false
+http_port: 3080
+socks_port: 3090
+allow_external_connections: true
+vif_only: true
+block_quic: true
+close_connections_on_policy_change: false
+hide_vpn_icon: false
+hijack_dns:
+- '*:53'
+geoip_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country-without-asn.mmdb
+asn_db_url: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/GeoLite2-ASN.mmdb
+proxy_latency_test_url: http://1.1.1.1/generate_204
+direct_latency_test_url: http://wifi.vivo.com.cn/generate_204
+compat_route: false
+include_all_networks: false
+include_apns: false
+include_cellular_services: false
+include_local_networks: false
+vif_hairpin_addresses:
+- 10.7.0.1
+dns:
+  bootstrap:
+  - system
+  - 223.5.5.5
+  - 119.29.29.29
+  upstreams:
+    Domestic-DNS:
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
+    Foreign-DNS:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  forward:
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Reject-Hot.yaml
+      value: reject
+      update_interval: 86400
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Reject-Merged.yaml
+      value: reject
+      update_interval: 86400
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/China-Direct.yaml
+      value: Domestic-DNS
+      update_interval: 86400
+      disabled: false
+  - domain_suffix:
+      match: cn
+      value: Domestic-DNS
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/ProxyGFW.yaml
+      value: Foreign-DNS
+      update_interval: 86400
+      disabled: false
+  - proxy_rule_set:
+      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Proxy.yaml
+      value: Foreign-DNS
+      update_interval: 86400
+      disabled: false
+  - domain_wildcard:
+      match: '*'
+      value: Domestic-DNS
+      disabled: false
+  proxy_nameservers:
+  - 223.5.5.5
+  - 119.29.29.29
+bypass_tunnel_proxy:
+- '*.local'
+- '*.lan'
+- 192.168.0.0/16
+- 10.0.0.0/8
+- 172.16.0.0/12
+real_ip_domains:
+- '*.lan'
+- '*.local'
+- '*.push.apple.com'
+- captive.apple.com
+- '*.msftconnecttest.com'
+- '*.msftncsi.com'
+- msftconnecttest.com
+- msftncsi.com
+- connectivitycheck.gstatic.com
+- '*.srv.nintendo.net'
+- '*.stun.playstation.net'
+- stun.l.google.com
+policy_groups:
+- select:
+    name: Sub
+    policies: []
+    flatten: false
+    filter: ^(?!.*(?:套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)).+$
+    urls:
+    - 订阅地址1
+    - 订阅地址2
+    - 订阅地址3
+    update_interval: 86400
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/mcdonalds.png
+    hidden: false
+- auto_test:
+    name: Auto
+    policies:
+    - Sub
+    flatten: true
+    interval: 1800
+    tolerance: 100
+    timeout: 5
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/05icon/lightning(3).png
+    hidden: false
+- select:
+    name: PROXY
+    policies:
+    - Auto
+    - Sub
+    - DIRECT
+    - HK
+    - US
+    - TW
+    - JP
+    - SG
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/05icon/rocket(1).png
+    hidden: false
+- select:
+    name: Apple
+    policies:
+    - DIRECT
+    - Sub
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/apple.png
+    hidden: false
+- select:
+    name: AIGC
+    policies:
+    - US
+    - JP
+    - SG
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/claude(1).png
+    hidden: false
+- select:
+    name: Crypto
+    policies:
+    - TW
+    - JP
+    - SG
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/Bitcoin.png
+    hidden: false
+- select:
+    name: Google
+    policies:
+    - PROXY
+    - HK
+    - US
+    - TW
+    - JP
+    - SG
+    - Sub
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/google(1).png
+    hidden: false
+- select:
+    name: GitHub
+    policies:
+    - DIRECT
+    - PROXY
+    - HK
+    - US
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/github(1).png
+    hidden: false
+- select:
+    name: Media
+    policies:
+    - PROXY
+    - HK
+    - US
+    - TW
+    - JP
+    - SG
+    - Sub
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/twitter.png
+    hidden: false
+- select:
+    name: PayPal
+    policies:
+    - DIRECT
+    - HK
+    - US
+    - UK
+    - DE
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/paypal(2).png
+    hidden: false
+- select:
+    name: TikTok
+    policies:
+    - US
+    flatten: false
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/tiktok.png
+    hidden: false
+- smart:
+    name: HK
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇭🇰|香港|Hong Kong|HongKong|\bHK\b|\bHKG\b|(?i)hong
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Hongkong(2).png
+    hidden: true
+- smart:
+    name: US
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇺🇸|美国|United States|UnitedStates|\bUS\b|\bUSA\b|(?i)america|states|美
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/US(1).png
+    hidden: true
+- smart:
+    name: TW
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇹🇼|台湾|Taiwan|TaiWan|\bTW\b|\bTWN\b|\bTPE\b|(?i)taiwan|台北
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/taiwan(2).png
+    hidden: true
+- smart:
+    name: JP
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇯🇵|日本|Japan|\bJP\b|\bJPN\b|\bNRT\b|\bHND\b|\bKIX\b|(?i)tokyo|osaka|东京|大阪
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Japan(1).png
+    hidden: true
+- smart:
+    name: SG
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇸🇬|新加坡|Singapore|\bSG\b|\bSGP\b|\bSIN\b|(?i)singapore|狮城
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/singapore(2).png
+    hidden: true
+- smart:
+    name: UK
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇬🇧|英国|United Kingdom|UnitedKingdom|\bUK\b|\bGBR\b|(?i)britain|kingdom|london|伦敦
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/UnitedKingdom.png
+    hidden: true
+- smart:
+    name: DE
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇩🇪|德国|Germany|\bDE\b|\bDEU\b|(?i)german|frankfurt|法兰克福|柏林
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Germany.png
+    hidden: true
+- smart:
+    name: PH
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇵🇭|菲律宾|Philippines|\bPH\b|\bPHL\b|(?i)philippin|manila|马尼拉
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/RepublicofthePhilippines(1).png
+    hidden: true
+- smart:
+    name: TR
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇹🇷|土耳其|Turkey|\bTR\b|\bTUR\b|(?i)turk|istanbul|伊斯坦布尔
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Turkey.png
+    hidden: true
+- smart:
+    name: NG
+    policies:
+    - Sub
+    flatten: true
+    filter: 🇳🇬|尼日利亚|Nigeria|\bNG\b|\bNGA\b|(?i)nigeria|lagos|拉各斯
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/FederalRepublicofNigeria.png
+    hidden: true
+rules:
+- domain_keyword:
+    match: '96110'
+    policy: REJECT
+    disabled: false
+- domain_suffix:
+    match: gjfzpt.cn
+    policy: REJECT
+    disabled: false
+- domain:
+    name: 跳过农行VPN检测
+    match: msmp.abchina.com.cn
+    policy: REJECT
+    disabled: false
+- ssid:
+    match: MLGS_5G
+    policy: DIRECT
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Reject-Merged.yaml
+    policy: REJECT
+    update_interval: 86400
+    disabled: true
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Reject-Hot.yaml
+    policy: REJECT
+    update_interval: 86400
+    disabled: true
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Bootstrap-Direct.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Lan.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Unbreak.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Direct-Priority.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/Direct_Own.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    name: Apple Servers
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/AppleServers.yaml
+    policy: Apple
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/ijmu/Tools/refs/heads/main/Egern/Rules/Bilibili_PCDN.yaml
+    policy: REJECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://rule.kelee.one/Loon/DouYin.lsr
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://rule.kelee.one/Loon/TikTok.lsr
+    policy: TikTok
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/egern/cn.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/lixi333/muse-rules/main/MuseAI-merged.list
+    policy: AIGC
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/egern/global.yaml
+    policy: AIGC
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Binancenew.list
+    policy: Crypto
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Bybit.list
+    policy: Crypto
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Backpack.list
+    policy: Crypto
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Pionex.list
+    policy: Crypto
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Google.yaml
+    policy: Google
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Github.yaml
+    policy: GitHub
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://github.com/QuixoticHeart/rule-set/raw/refs/heads/ruleset/egern/paypal.yaml
+    policy: PayPal
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Telegram.yaml
+    policy: Media
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Twitter.yaml
+    policy: Media
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/IBKR.list
+    policy: US
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Wise.list
+    policy: UK
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/iFast.list
+    policy: UK
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/LeiyuG/Surge/main/rules/Maya.list
+    policy: PH
+    update_interval: 86400
+    disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/China-Direct.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: false
+- geoip:
+    match: CN
+    policy: DIRECT
+    no_resolve: true
+    disabled: false
+- default:
+    name: Final
+    policy: PROXY
+mitm:
+  
+modules:
+- url: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Modules/iringo-mitm.yaml
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Modules/iringo-weather.sgmodule
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Loon.module
+  update_interval: 86400
+  enabled: false
+- name: 天天基金
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partT/TianTianFund.yaml
+  update_interval: 86400
+  enabled: false
+- name: 酷安
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partK/Coolapk.yaml
+  update_interval: 86400
+  enabled: false
+- name: 高德地图
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partG/AutoNavi.yaml
+  update_interval: 86400
+  enabled: false
+- name: 闲鱼
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partX/XianYu.yaml
+  update_interval: 86400
+  enabled: false
+- name: 美柚
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partM/Meiyou.yaml
+  update_interval: 86400
+  enabled: false
+- name: 七猫小说
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partQ/QiMaoNovel.yaml
+  update_interval: 86400
+  enabled: false
+- name: 小红书
+  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partX/Xiaohongshu.yaml
+  update_interval: 86400
+  enabled: false
+- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/Egern-YouTube.yaml
+  compat_arguments:
+    blockUpload: 'true'
+    blockShorts: 'true'
+    autoHd: 'true'
+    blockGames: 'true'
+    blockVerticalLive: 'true'
+    jumpAhead: 'true'
+    blockStore: 'true'
+    nativeDownload: 'true'
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/refs/heads/main/modules/ddm-unlocks.yaml
+  update_interval: 86400
+  enabled: false
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/main/modules/ad-alliance.yaml
+  update_interval: 86400
+  enabled: false
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/refs/heads/main/modules/adblock4limbo.yaml
+  update_interval: 86400
+  enabled: false
+- url: https://egern.pages.dev/modules/Aswoth/Keek/wannianli.yaml
+  update_interval: 43200
+  enabled: true
+- name: 小六壬
+  url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Modules/xiaoliuren.yaml
+  update_interval: 3600
+  enabled: true
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/widgets/oil-price/oil-price.yaml
+  update_interval: 86400
+  env:
+    region: fujian/putian
+    FUEL: '95'
+    FULL_LITERS: '66'
+    REFRESH_HOURS: '24'
+  enabled: true
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/pingme/pingme.yaml
+  compat_arguments:
+    CAPTURE_ENABLED: 'false'
+    SIGN_DISABLED: 'false'
+    VIDEO_DISABLED: 'false'
+  update_interval: 86400
+  enabled: false
+default_subscription_group: Sub
+default_proxy_group: PROXY

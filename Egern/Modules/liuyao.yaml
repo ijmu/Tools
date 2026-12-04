@@ -1,0 +1,31 @@
+name: 六爻
+description: 三钱法随手起卦：本卦之卦、卦辞爻辞与朱熹变占法占断，支持主屏四尺寸与锁屏三态
+author: Minis
+homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/liuyao.yaml
+icon: moon.stars.fill
+
+env_schema:
+  HOLD_HOURS:
+    name: 持卦时长
+    description: 同一卦保持的小时数；0=每次刷新起新卦，24=每日一卦
+    default_value: "0"
+  REFRESH_MIN:
+    name: 刷新间隔
+    description: 组件自动刷新间隔（分钟）
+    default_value: "30"
+  THEME:
+    name: 主题
+    description: auto=跟随系统明暗，ink=墨色底，paper=宣纸底
+    default_value: auto
+    options: [auto, ink, paper]
+
+
+scriptings:
+  - generic:
+      name: 六爻
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/liuyao.js
+      timeout: 30
+
+widgets:
+  - name: 六爻
+    script_name: 六爻

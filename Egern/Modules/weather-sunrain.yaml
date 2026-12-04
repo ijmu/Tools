@@ -1,0 +1,55 @@
+name: 天气·晴雨
+description: 蓝灰 UI · 中国天气网免 Key 数据 · 农历/预警/逐时/五日预报/湿度进度条，支持 IP 自动定位与灵动岛
+author: Minis（基于 SIJULY/egern-radar WeatherWdg 优化）
+homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/weather-sunrain.yaml
+icon: cloud.sun.rain.fill
+
+compat_arguments:
+  weatherCity: ''
+compat_arguments_schema:
+  weatherCity:
+    name: 城市
+    description: 要查询的城市，例如 合肥、北京、阳江；留空或填"自动"则按 IP 自动定位（模块自带直连规则）
+    default_value: ''
+
+env_schema:
+  CACHE_MIN:
+    name: 缓存时长
+    description: 实况数据缓存分钟数；期间刷新直接读缓存不请求
+    default_value: "20"
+  STALE_HOURS:
+    name: 旧数据兜底
+    description: 抓取失败时，旧数据最长可继续展示的小时数（角标变黄提示）
+    default_value: "24"
+
+dns: {}
+
+# 天气/IP 定位接口直连，不走代理（否则 IP 定位到代理出口）
+rules:
+  - domain_suffix:
+      match: "weather.com.cn"
+      policy: DIRECT
+  - domain_suffix:
+      match: "bilibili.com"
+      policy: DIRECT
+  - domain_suffix:
+      match: "useragentinfo.com"
+      policy: DIRECT
+  - domain_suffix:
+      match: "ipapi.co"
+      policy: DIRECT
+  - domain_suffix:
+      match: "freeipapi.com"
+      policy: DIRECT
+
+scriptings:
+- generic:
+    name: weathercn
+    script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/weather-sunrain.js
+    timeout: 20
+    env:
+      CITY: '{{{weatherCity}}}'
+
+widgets:
+- name: 天气·晴雨
+  script_name: weathercn

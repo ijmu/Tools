@@ -1,0 +1,10 @@
+name: 📅 万年历小组件（优化版 v2）
+scriptings:
+- generic:
+    name: wannianli
+    script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/wannianli.js
+widgets:
+- name: wannianli
+  script_name: wannianli
+author: 'ijmu · 基于 Aswoth/Keek 重构优化'
+description: 顶部日期+农历+四柱干支（含时辰）｜左倒计时（法定/传统/节气/洋节，按日去重）｜右宜忌。改进：农历/干支/节气全本地计算离线可用，节气采用 1901-2100 通用公式，修正原版日干支基准与闰月换算错误，宜忌 API + 本地缓存 + 建除十二神三级兜底，支持 small/medium/large 三档尺寸。

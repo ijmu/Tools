@@ -1,0 +1,18 @@
+# Stocks
+# URL:https://github.com/ijmu/Tools/raw/main/QuantumultX/List/Stocks.list
+
+# IBKR
+HOST-SUFFIX,ibllc.com
+HOST-SUFFIX,ibkr.com
+HOST-SUFFIX,interactivebrokers.com.hk
+HOST-SUFFIX,interactivebrokers.com
+HOST-KEYWORD,interactivebrokers
+HOST-KEYWORD,ibkr
+USER-AGENT,interactivebrokers*
+
+# Neverless
+HOST-SUFFIX,neverless.com
+HOST-KEYWORD,yivd8v
+
+# BIT
+HOST-SUFFIX,bit.com

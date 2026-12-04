@@ -1,0 +1,65 @@
+{
+  "colors" : {
+    "accent" : {
+      "dark" : "#6E8BFF",
+      "light" : "#3B57D6"
+    },
+    "background" : {
+      "dark" : "#0A1226",
+      "light" : "#FAF9F5"
+    },
+    "blue" : {
+      "dark" : "#6FA8FF",
+      "light" : "#2A63C9"
+    },
+    "cyan" : {
+      "dark" : "#4FD3E8",
+      "light" : "#0B7E96"
+    },
+    "green" : {
+      "dark" : "#4FD8A0",
+      "light" : "#12855F"
+    },
+    "groupedBackground" : {
+      "dark" : "#0A1226",
+      "light" : "#F3F2EC"
+    },
+    "indigo" : {
+      "dark" : "#8B9BFF",
+      "light" : "#4C5FD0"
+    },
+    "orange" : {
+      "dark" : "#FFAE5C",
+      "light" : "#C96B15"
+    },
+    "purple" : {
+      "dark" : "#B79BFF",
+      "light" : "#7848C9"
+    },
+    "red" : {
+      "dark" : "#FF7A85",
+      "light" : "#C93047"
+    },
+    "secondaryGroupedBackground" : {
+      "dark" : "#111C36",
+      "light" : "#FFFFFF"
+    },
+    "tabBarBackground" : {
+      "dark" : "#0A1226",
+      "light" : "#FAF9F5"
+    },
+    "teal" : {
+      "dark" : "#45D4C4",
+      "light" : "#0E827A"
+    },
+    "tertiaryGroupedBackground" : {
+      "dark" : "#1A2743",
+      "light" : "#E9E7DE"
+    },
+    "yellow" : {
+      "dark" : "#FFC85E",
+      "light" : "#B8860B"
+    }
+  },
+  "name" : "靛蓝夜航"
+}

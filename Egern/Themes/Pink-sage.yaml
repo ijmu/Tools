@@ -1,0 +1,65 @@
+{
+  "colors" : {
+    "accent" : {
+      "dark" : "#F595CC",
+      "light" : "#EB6CA4"
+    },
+    "background" : {
+      "dark" : "#181818",
+      "light" : "#E8E8EA"
+    },
+    "blue" : {
+      "dark" : "#F595CC",
+      "light" : "#EB6CA4"
+    },
+    "cyan" : {
+      "dark" : "#4DB6E6",
+      "light" : "#2FA4DB"
+    },
+    "green" : {
+      "dark" : "#1ba784",
+      "light" : "#1ba784"
+    },
+    "groupedBackground" : {
+      "dark" : "#202022",
+      "light" : "#DDDEE2"
+    },
+    "indigo" : {
+      "dark" : "#F595CC",
+      "light" : "#EB6CA4"
+    },
+    "orange" : {
+      "dark" : "#F595CC",
+      "light" : "#EB6CA4"
+    },
+    "purple" : {
+      "dark" : "#6F7CFF",
+      "light" : "#5A67F2"
+    },
+    "red" : {
+      "dark" : "#FF5C5C",
+      "light" : "#E64545"
+    },
+    "secondaryGroupedBackground" : {
+      "dark" : "#2A2A2D",
+      "light" : "#F2F2F4"
+    },
+    "tabBarBackground" : {
+      "dark" : null,
+      "light" : null
+    },
+    "teal" : {
+      "dark" : "#45C2C9",
+      "light" : "#2FB0B7"
+    },
+    "tertiaryGroupedBackground" : {
+      "dark" : "#343438",
+      "light" : "#D2D3D8"
+    },
+    "yellow" : {
+      "dark" : "#FFD166",
+      "light" : "#E6B84F"
+    }
+  },
+  "name" : "Pink-Sage"
+}
