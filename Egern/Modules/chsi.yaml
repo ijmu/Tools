@@ -12,7 +12,7 @@ mitm:
 scriptings:
   - http_response:
       name: 学信网本机显示设置
-      match: '^https?://(?:[A-Za-z0-9-]+\.)+chsi\.com\.cn/'
+      match: '^https?://.*\.chsi\.com\.cn/'
       script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/chsi-display.js
       body_required: true
       env:
