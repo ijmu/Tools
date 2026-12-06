@@ -1,0 +1,28 @@
+name: 学信网本机显示设置
+description: 五项参数均可选，留空保留原值。仅改变本机显示，不修改官方记录。
+compat_arguments:
+  学籍状态: ''
+  学制: ''
+  入学时间: ''
+  毕业时间: ''
+  院校名称: ''
+mitm:
+  hostnames:
+    - '*.chsi.com.cn'
+scriptings:
+  - http_response:
+      name: 学信网本机显示设置
+      match: '^https?://(?:[A-Za-z0-9-]+\.)+chsi\.com\.cn/'
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/chsi-display.js
+      body_required: true
+      env:
+        xjzt: >-
+          {{{学籍状态}}}
+        xz: >-
+          {{{学制}}}
+        rxrq: >-
+          {{{入学时间}}}
+        byrq: >-
+          {{{毕业时间}}}
+        yxmc: >-
+          {{{院校名称}}}
