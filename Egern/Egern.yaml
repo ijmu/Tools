@@ -21,68 +21,22 @@ vif_hairpin_addresses:
 - 10.7.0.1
 dns:
   bootstrap:
-  - 223.5.5.5
-  - 119.29.29.29
+    - 223.5.5.5
+    - 119.29.29.29
   upstreams:
     Domestic-DNS:
-    - https://223.5.5.5/dns-query
-    - https://1.12.12.12/dns-query
+      - https://223.5.5.5/dns-query
     Foreign-DNS:
-    - https://1.1.1.1/dns-query
-    - https://8.8.8.8/dns-query
+      - https://1.1.1.1/dns-query
   forward:
-  - ssid:
-      match: MLGS_5G
-      value: system
-      disabled: false
-  - proxy_rule_set:
-      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/China-Direct.yaml
-      value: Domestic-DNS
-      update_interval: 86400
-      disabled: false
-  - domain_suffix:
-      match: cn
-      value: Domestic-DNS
-      disabled: false
-  - proxy_rule_set:
-      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/ProxyGFW.yaml
-      value: Foreign-DNS
-      update_interval: 86400
-      disabled: false
-  - proxy_rule_set:
-      match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Proxy.yaml
-      value: Foreign-DNS
-      update_interval: 86400
-      disabled: false
-  - domain_wildcard:
-      match: '*'
-      value: Domestic-DNS
-      disabled: false
+    - domain_suffix:
+        match: cn
+        value: Domestic-DNS
+    - domain_wildcard:
+        match: '*'
+        value: Foreign-DNS
   proxy_nameservers:
-  - https://223.5.5.5/dns-query
-  - https://1.12.12.12/dns-query
-bypass_tunnel_proxy:
-- '*.local'
-- '*.lan'
-- 192.168.0.0/16
-- 10.0.0.0/8
-- 172.16.0.0/12
-- 100.64.0.0/10
-- 162.14.0.0/16
-- 211.99.96.0/19
-real_ip_domains:
-- '*.lan'
-- '*.local'
-- '*.push.apple.com'
-- captive.apple.com
-- '*.msftconnecttest.com'
-- '*.msftncsi.com'
-- msftconnecttest.com
-- msftncsi.com
-- connectivitycheck.gstatic.com
-- '*.srv.nintendo.net'
-- '*.stun.playstation.net'
-- stun.l.google.com
+    - 223.5.5.5
 policy_groups:
 - select:
     name: Sub
@@ -90,7 +44,7 @@ policy_groups:
     flatten: false
     filter: ^(?!.*(?:套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)).+$
     urls:
-    - 订阅地址
+     - 订阅地址
     update_interval: 10800
     icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/mcdonalds.png
     hidden: false
@@ -143,21 +97,12 @@ policy_groups:
 - select:
     name: Google
     policies:
-    - HK
-    - US
-    - Sub
-    flatten: false
-    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/google(1).png
-    hidden: false
-- select:
-    name: Media
-    policies:
     - Egern
     - HK
     - US
     - Sub
     flatten: false
-    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/twitter.png
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/google(1).png
     hidden: false
 - select:
     name: PayPal
@@ -280,22 +225,22 @@ rules:
     match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Bootstrap-Direct.yaml
     policy: DIRECT
     update_interval: 86400
-    disabled: false
+    disabled: true
 - rule_set:
     match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Lan.yaml
     policy: DIRECT
     update_interval: 86400
-    disabled: false
+    disabled: true
 - rule_set:
     match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Unbreak.yaml
     policy: DIRECT
     update_interval: 86400
-    disabled: false
+    disabled: true
 - rule_set:
     match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Direct-Priority.yaml
     policy: DIRECT
     update_interval: 86400
-    disabled: false
+    disabled: true
 - rule_set:
     match: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/Direct_Own.yaml
     policy: DIRECT
@@ -347,11 +292,6 @@ rules:
     update_interval: 86400
     disabled: false
 - rule_set:
-    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Pionex.list
-    policy: Crypto
-    update_interval: 86400
-    disabled: false
-- rule_set:
     match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Google.yaml
     policy: Google
     update_interval: 86400
@@ -361,21 +301,6 @@ rules:
     policy: PayPal
     update_interval: 86400
     disabled: false
-- rule_set:
-    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Telegram.yaml
-    policy: Media
-    update_interval: 86400
-    disabled: false
-- rule_set:
-    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/Foreign/Twitter.yaml
-    policy: Media
-    update_interval: 86400
-    disabled: false
-- rule_set:
-    match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/IBKR.list
-    policy: US
-    update_interval: 86400
-    disabled: true
 - rule_set:
     match: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Wise.list
     policy: UK
@@ -392,10 +317,15 @@ rules:
     update_interval: 86400
     disabled: false
 - rule_set:
-    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/China-Direct.yaml
+    match: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/china/china.yaml
     policy: DIRECT
     update_interval: 86400
     disabled: false
+- rule_set:
+    match: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Routing/China-Direct.yaml
+    policy: DIRECT
+    update_interval: 86400
+    disabled: true
 - geoip:
     match: CN
     policy: DIRECT
@@ -407,6 +337,9 @@ rules:
 mitm:
   
 modules:
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/general-enhanced/general-enhanced.yaml
+  update_interval: 86400
+  enabled: true
 - url: https://raw.githubusercontent.com/oo226/egern-config/refs/heads/main/Modules/iringo-mitm.yaml
   update_interval: 86400
   enabled: false
@@ -416,38 +349,40 @@ modules:
 - url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Loon.module
   update_interval: 86400
   enabled: false
+- url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Modules/chsi.yaml
+  compat_arguments:
+    学籍状态（例：在籍（注册学籍））: 在籍（注册学籍）
+    学制（例：4年）: 4年
+    入学时间（例：2026年09月01日）: 2026年9月01日
+    毕业时间（例：2030年06月30日）: 2030年06月30日
+    院校名称（例：清华大学）: 福州大学
+  enabled: false
 - url: https://son.zhiaon.top/m/module-21.sgmodule
   update_interval: 86400
   enabled: true
-- url: https://raw.githubusercontent.com/IBL3ND/module/refs/heads/main/Egern-YouTube.yaml
-  compat_arguments:
-    屏蔽上传按钮: 'true'
-    屏蔽选段按钮: 'true'
-    blockShorts: 'true'
-    autoHd: 'true'
-    blockGames: 'true'
-    blockVerticalLive: 'true'
-    jumpAhead: 'true'
-    blockStore: 'true'
-    nativeDownload: 'true'
-  update_interval: 86400
-  enabled: true
-- name: 哔哩哔哩
-  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partB/bilibili.yaml
-  update_interval: 86400
-  enabled: true
-- name: 酷安
-  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partK/Coolapk.yaml
-  update_interval: 86400
-  enabled: true
-- name: 闲鱼
-  url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partX/XianYu.yaml
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/bilibili-redirect/bilibili-redirect.yaml
   update_interval: 86400
   enabled: true
 - name: 美柚
   url: https://egern.pages.dev/modules/fmz200/wool_scripts/Loon/plugin/split/partM/Meiyou.yaml
   update_interval: 86400
   enabled: true
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/youtube/youtube.yaml
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/coolapk/coolapk.yaml
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/Sliverkiss/egern/refs/heads/main/modules/xiaohongshu-ads.yaml
+  update_interval: 86400
+  enabled: true
+- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/pingme/pingme.yaml
+  compat_arguments:
+    CAPTURE_ENABLED: 'true'
+    SIGN_DISABLED: 'false'
+    VIDEO_DISABLED: 'false'
+  update_interval: 86400
+  enabled: false
 - url: https://raw.githubusercontent.com/Sliverkiss/egern/refs/heads/main/modules/ddm-unlocks.yaml
   update_interval: 86400
   enabled: false
@@ -480,10 +415,3 @@ modules:
     FULL_LITERS: '66'
     REFRESH_HOURS: '24'
   enabled: true
-- url: https://raw.githubusercontent.com/a13609y/egern-modules-hub/main/rules/pingme/pingme.yaml
-  compat_arguments:
-    CAPTURE_ENABLED: 'false'
-    SIGN_DISABLED: 'false'
-    VIDEO_DISABLED: 'false'
-  update_interval: 86400
-  enabled: false
