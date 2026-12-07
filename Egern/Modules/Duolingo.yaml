@@ -1,35 +1,48 @@
-# Duolingo 分流模块（Egern · 通用版）
+# Duolingo 多邻国组件（Egern · 分流 + JWT 捕获 + XP/宝石/连胜刷取）
 # 订阅：https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Modules/Duolingo.yaml
 #
 # 【用途】
-# - 国际版 duolingo.com 与静态 CDN 使用 PROXY 指定的策略。
-# - 中国版 duolingo.cn 直连；广告与遥测子域默认拦截。
+# - 分流：国际版 duolingo.com 与静态 CDN 走 PROXY；中国版 duolingo.cn 直连；广告与遥测子域拦截。
+# - 功能（移植 Greasyfork「多邻国 DuoHacker」）：
+#     · 自动捕获 Duolingo App 的登录 JWT（打开 App 任意刷新一次即可）
+#     · 定时刷 XP（故事 API 499 XP，限流回落 UNIT_TEST 110 XP）
+#     · 定时刷宝石（领取技能完成奖励并重复兑换）
+#     · 定时补连胜（练习会话按历史日期回填）
+#     · 小组件展示 XP / 宝石 / 连胜与累计收益
 #
 # 【安装】
 # 1. Egern → 模块 → 添加，粘贴上方订阅地址。
-# 2. 打开模块设置，将 PROXY 填为现有代理组名或节点名。
-# 3. 保存并启用模块；规则更新后重新连接一次 Egern。
+# 2. 模块设置：PROXY 填现有代理组名；DL_MODE 选刷取模式（默认 off，选好才动手）。
+# 3. 首次拿 token：开着此模块打开多邻国 App 随便刷一页，捕获脚本自动存 JWT。
+# 4. 在小组件画廊添加「Duolingo」查看状态与收益。
 #
 # 【参数】
-# - PROXY：国际版与 CDN 使用的策略，默认 "Proxy"。
-# - ADS_POLICY：广告与遥测处理策略，默认 "REJECT"；也可填 DIRECT 或代理组名。
+# - PROXY：国际版与 CDN 策略，默认 "Proxy"。
+# - ADS_POLICY：广告/遥测处理，默认 "REJECT"。
+# - DL_MODE：xp / gems / streak / mixed / off（默认 off，安全第一）。
+# - DL_XP_PER_RUN：每次触发最多刷几轮 XP（默认 1，最大 10）。
+# - DL_STREAK_PER_RUN：每次触发最多补几天连胜（默认 1，最大 30）。
+# - DL_DELAY_MS：API 间隔毫秒（默认 800，别调低于 300，防限流封号）。
+# - DL_JWT：手动粘贴 Bearer JWT（可留空，靠捕获脚本自动获取）。
 #
-# 【刷新 / 缓存】
-# - 本模块不使用脚本缓存；订阅内容更新后，在模块页手动刷新即可。
+# 【刷新节奏】
+# - cron 每 5 分钟触发一次 farm 脚本；每次只做有界的小批量，量在参数里控。
 #
 # 【常见问题】
-# - 国际版无法连接：确认 PROXY 与 Egern 中的策略名称完全一致。
-# - 广告或遥测仍被放行：确认 ADS_POLICY 未被改为 DIRECT 或其他策略。
+# - 小组件显示「无 Token」：开着模块打开多邻国 App 刷一页；仍无则抓包手动填 DL_JWT。
+# - 显示 HTTP 401：token 过期，重新打开 App 触发重新捕获。
+# - 一直 429：把 DL_DELAY_MS 调大、DL_XP_PER_RUN 调小。
 #
 # 【注意事项】
-# - 广告与遥测子域规则必须排在 duolingo.com 后缀规则之前，避免被后缀规则先匹配。
-# - 参数名、域名及规则顺序不要随意修改。
+# - 广告/遥测规则必须排在 duolingo.com 后缀之前（已排好，别改顺序）。
+# - MITM 需要已安装并信任 Egern 根证书（duolingo.com 域名由本模块声明）。
+# - 刷取功能本质是重放官方会话接口，有封号风险，量力而行，默认 off。
 #
 # 【数据来源】
-# - blackmatrix7/ios_rule_script、MetaCubeX/meta-rules-dat、v2fly/domain-list-community。
-# - www.duolingo.com 页面静态资源引用核对。
+# - 分流：blackmatrix7 / MetaCubeX / v2fly + www.duolingo.com 页面资源核对。
+# - 功能：Greasyfork scripts/561041 DuoHacker（API 路径与 payload 原样移植）。
 name: Duolingo
-description: 多邻国：国际版走代理、中国版直连、广告与埋点默认拦截
+description: 多邻国：国际版走代理、中国版直连、广告拦截；集成 JWT 自动捕获与 XP/宝石/连胜定时刷取，配状态小组件
 author: ijmu
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/Duolingo.yaml
 icon: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Icons/Duolingo.png
@@ -37,7 +50,57 @@ icon: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Icons/Duolingo.png
 compat_arguments:
   PROXY: "Proxy"
   ADS_POLICY: "REJECT"
-compat_arguments_desc: "PROXY：国际版 duolingo.com 与静态 CDN 使用的策略，填你配置里的代理组名或节点名（默认 Proxy）。ADS_POLICY：广告/埋点 ads-api / analytics.vpc / metrics 的处理方式，默认 REJECT，改成 DIRECT 或某个代理组名即放行。"
+compat_arguments_desc: "PROXY：国际版 duolingo.com 与静态 CDN 使用的策略（默认 Proxy）。ADS_POLICY：广告/埋点的处理方式（默认 REJECT，可改 DIRECT 放行）。"
+
+env_schema:
+  DL_MODE:
+    name: 刷取模式
+    description: xp=刷经验 / gems=刷宝石 / streak=补连胜 / mixed=全都要 / off=停用
+    default_value: "off"
+    options: [off, xp, gems, streak, mixed]
+  DL_XP_PER_RUN:
+    name: 每轮 XP 次数
+    description: 每次 cron 触发最多刷几轮 XP（1 轮≈499 XP；默认 1，最大 10）
+    default_value: "1"
+  DL_STREAK_PER_RUN:
+    name: 每轮连胜天数
+    description: 每次触发最多补几天连胜（默认 1，最大 30）
+    default_value: "1"
+  DL_DELAY_MS:
+    name: 请求间隔
+    description: 两次 API 调用间隔毫秒，默认 800；低于 300 容易被限流
+    default_value: "800"
+  DL_JWT:
+    name: JWT（可选）
+    description: 手动粘贴多邻国 Bearer token；留空则由捕获脚本从 App 请求头自动获取
+    default_value: ""
+
+mitm:
+  hostnames:
+    includes:
+      - "*.duolingo.com"
+
+scriptings:
+  - http_request:
+      name: duolingo-capture
+      match: "^https://[^/]*duolingo\\.com/"
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/duolingo-capture.js
+      update_interval: 86400
+      timeout: 15
+  - schedule:
+      name: duolingo-farm
+      cron: "*/5 * * * *"
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/duolingo-farm.js
+      update_interval: 86400
+      timeout: 60
+  - generic:
+      name: duolingo
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/duolingo-widget.js
+      timeout: 15
+
+widgets:
+  - name: Duolingo
+    script_name: duolingo
 
 rules:
   # 中国版直连
@@ -58,7 +121,7 @@ rules:
       match: metrics.duolingo.com
       policy: "{{{ADS_POLICY}}}"
       name: Duolingo Metrics
-  # 国际版 + 静态资源 CDN
+  # 国际版 + 静态资源 CDN（cloudfront 两个域来自 App 实际引用）
   - domain_suffix:
       match: duolingo.com
       policy: "{{{PROXY}}}"
@@ -67,3 +130,7 @@ rules:
       match: d35aaqx5ub95lt.cloudfront.net
       policy: "{{{PROXY}}}"
       name: Duolingo CDN
+  - domain_suffix:
+      match: d3gq3s1iyyx31w.cloudfront.net
+      policy: "{{{PROXY}}}"
+      name: Duolingo CDN 2
