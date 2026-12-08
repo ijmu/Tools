@@ -67,7 +67,7 @@ env_schema:
 scriptings:
   - generic:
       name: gp-bullish
-      script_url: https://raw.githubusercontent.com/ijmu/Tools/b660ef667df91141dd8be471d9dea19d7e35da5c/Egern/Scripts/gp-bullish.js
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/5527ec32cc13b107ef59930a559e3a6fd6d6ab78/Egern/Scripts/gp-bullish.js
       timeout: 30
 
 widgets:
