@@ -424,26 +424,23 @@ function quote(it,size) {
     bg:positive?C.redBg:negative?dyn('#E2F4EB','#103C30'):C.glass,radius:5,pad:[1,4,1,4]});
 }
 // Three reading anchors for the medium portrait pair: identity, basis, today's quote.
-function mediumCard(it) {
-  const column=(nodes,align)=>S(nodes,{dir:'column',gap:3,align});
-  const name=T(it.name,{size:13,weight:'bold',color:C.ink,min:0.73});
-  const id=column([name,caption(it.code,9,C.sub)],'start');
-  const basis=[];
-  if(it.cost>0) basis.push(caption('成本 '+fmtCost(it.cost),10,C.ink));
-  if(it.pnl!=null) basis.push(caption('成本收益 '+fmtPct(it.pnl),9,pctColor(it.pnl)));
-  const today=column([T(fmtPrice(it.price),{size:14,weight:'bold',mono:true,color:C.ink,min:0.8}),quote(it,10)],'end');
-  const grid=[id,SP()];
-  if(basis.length) grid.push(column(basis,'start'),SP());
-  grid.push(today);
-  const foot=[];
-  if(it.notice) foot.push(caption('推荐 '+it.notice.slice(5),8.5));
-  if(it.chgType || it.chgRatio!=null) foot.push(chip(fmtChg(it),C.purple,C.purpleBg));
-  if(it.noticePnl!=null) foot.push(caption('推荐后 '+fmtPct(it.noticePnl),8.5,pctColor(it.noticePnl)));
-  if(it.tags?.highControl) foot.push(chip('高控',C.gold,C.goldBg));
-  return S([S(grid,{gap:3,align:'center'}),foot.length?S([...foot,SP()],{gap:5,align:'center'}):null],{dir:'column',gap:3,bg:C.glass,radius:12,pad:[4,9,4,9]});
+function briefRow(it) {
+  const row=nodes=>S(nodes,{gap:4,align:'center'});
+  const left=[row([T(it.name,{size:13,weight:'bold',color:C.ink,min:.72}),caption(it.code,8,C.sub)])];
+  const rec=[];
+  if(it.notice) rec.push(caption('推荐 '+it.notice.slice(5),8.5));
+  if(it.chgType||it.chgRatio!=null) rec.push(chip(fmtChg(it),C.purple,C.purpleBg));
+  if(rec.length) left.push(row(rec));
+  const right=[row([T(fmtPrice(it.price),{size:14,weight:'bold',mono:true,color:C.ink}),quote(it,10)])];
+  const cost=[];if(it.cost>0) cost.push(caption('成本 '+fmtCost(it.cost),8.5));
+  if(it.pnl!=null) cost.push(caption('成本收益 '+fmtPct(it.pnl),8.5,pctColor(it.pnl)));
+  if(cost.length) right.push(row(cost));
+  const line=row([S(left,{dir:'column',align:'start',gap:3}),SP(),S(right,{dir:'column',align:'end',gap:3})]);
+  const extra=[];if(it.tags?.highControl) extra.push(chip('高控',C.gold,C.goldBg));
+  if(it.noticePnl!=null) extra.push(caption('推荐后 '+fmtPct(it.noticePnl),8,pctColor(it.noticePnl)));
+  return S([line,extra.length?row([...extra,SP()]):null],{dir:'column',gap:2,pad:[4,0,4,0]});
 }
 function itemView(it,size,detail,rich) {
-  if(size==='medium' && detail && rich) return mediumCard(it);
   const small=size==='small', dense=!detail, fs=dense||small?10:13;
   const main=[T(it.name,{size:fs,weight:'bold',color:C.ink,min:0.72})];
   if(!small) main.push(caption(it.code,8.5,C.dim));
@@ -484,6 +481,12 @@ function buildWidget(data,size,cfg) {
   const count=(n<total?n+'/'+total:total)+'只';
   const top=[...(!small?[S([symbol('chart.line.uptrend.xyaxis',12,C.gold)],{bg:C.goldBg,radius:6,pad:[3,4,3,4]})]:[]),T('重仓绩优',{size:small?12:14,weight:'bold',color:C.ink}),SP(),caption((cfg.days?'近'+cfg.days+'天 · ':'')+count,small?8:9)];
   const state=data.stale?'缓存':data.cachedQuote?'涨幅缓存':'';
+  if(size==='medium' && n>0 && n<=2) {
+    const rows=[];list.forEach((it,i)=>{if(i) rows.push(S([],{h:1,bg:C.line}));rows.push(briefRow(it));});
+    const title=S([S([],{w:3,h:13,bg:C.gold,radius:2}),...top.slice(1)],{align:'center',gap:5});
+    const sort=({pct:'当日涨幅',pnl:'成本收益'})[cfg.sort]||'推荐日期';
+    return widgetRoot([title,S(rows,{dir:'column',pad:[1,9,1,9],bg:C.glass,radius:12}),S([caption('按'+sort+'排序',8),SP(),caption((state?state+' · ':'')+'更新 '+clockOf(data.at),8,state?C.gold:C.sub)],{align:'center'})]);
+  }
   if(!small) top.push(caption((state?state+' ':'')+clockOf(data.at),8.5,state?C.gold:C.dim));
   const children=[S(top,{gap:5,align:'center'})];
   if(small&&state) children.push(caption(state,8,C.gold));
