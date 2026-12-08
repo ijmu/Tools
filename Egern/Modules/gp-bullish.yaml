@@ -32,7 +32,7 @@
 # - 数据来自 GP_SITE 指定的平台；接口或页面结构变化时可能需要维护脚本。
 # - 参数、缓存、排序和组件布局由脚本实现，本教程不改变其行为。
 name: 看多标的
-description: 展示“极力推荐 / 强烈看多 / 重仓绩优”标的：名称 · 代码 · 推荐日期 · 现价 · 当日涨幅，并附成本价 / 收益率 / 调仓变动；支持日期、涨幅和收益率排序
+description: 展示新版网站默认的重仓绩优列表，区分当日涨跌、成本收益和推荐后收益；保留原账号配置与排序方式
 author: Minis
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/gp-bullish.yaml
 icon: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Icons/GPBullish.png
@@ -67,7 +67,7 @@ env_schema:
 scriptings:
   - generic:
       name: gp-bullish
-      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/gp-bullish.js
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/f3682a01572f71af793e00749dfb38c97cd9dbbf/Egern/Scripts/gp-bullish.js
       timeout: 30
 
 widgets:
