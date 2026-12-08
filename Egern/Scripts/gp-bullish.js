@@ -416,252 +416,61 @@ function fmtChg(it) {
   return (it.chgType ? it.chgType + ' ' : '') + (n > 0 ? '+' : '') + n.toFixed(2) + '%';
 }
 
-// 副行：成本价 / 收益率 / 调仓变动（各自按涨跌着色）
-// 列宽表：代码/日期/成本/收益/调仓各自成列，不随 chip 数量与名称长度推移
-const COL = {
-  small: { chips: 0, name: 36, code: 25, date: 0, price: 34, pct: 47 },
-  medium: { chips: 46, name: 48, code: 30, date: 38, price: 46, pct: 58, cost: 50, pnl: 58, chg: 78 },
-  large: { chips: 46, name: 66, code: 36, date: 42, price: 54, pct: 66, cost: 56, pnl: 64, chg: 88 },
-};
-
-// tag 紧贴名称左侧，整组右对齐：名称右边缘固定 → 代码/日期列对齐
-// 固定宽度列：Egern 的 text 不认 width，只能用 column stack + alignItems 锁列宽
-function col(node, w, align) {
-  if (!w) return node;
-  return S([node], { dir: 'column', w: w, align: align || 'start' });
+// Layout follows the mobile site's field groups; never reserve a column for absent data.
+function caption(text, size=9, color=C.sub) { return T(text,{size,color,min:0.83}); }
+function quote(it,size) {
+  const positive=Number(it.pct)>0, negative=Number(it.pct)<0;
+  return S([T(fmtPct(it.pct),{size,weight:'semibold',color:pctColor(it.pct),mono:true})],{
+    bg:positive?C.redBg:negative?dyn('#E2F4EB','#103C30'):C.glass,radius:5,pad:[1,4,1,4]});
 }
-
-// tag 占固定列（左对齐），名称从固定 x 左对齐开始 —— 只动这两列，其余保持原样
-function nameGroup(it, size, nameSize) {
-  const c = COL[size] || COL.medium;
-  return S(
-    [
-      col(S(tagChips(it.tags).children, { gap: 2, align: 'center' }), c.chips, 'start'),
-      col(T(it.name, { size: nameSize, weight: 'semibold', color: C.ink, min: 0.8 }), c.name, 'start'),
-    ],
-    { gap: 4, align: 'center' }
-  );
-}
-
-function metaNodes(it, size, withNotice, c) {
-  const out = [];
-  if (it.cost > 0) out.push(col(T('成本 ' + fmtCost(it.cost), { size: size, color: C.dim, mono: true }), c && c.cost, 'start'));
-  if (it.pnl != null && !isNaN(it.pnl))
-    out.push(col(T('收益 ' + fmtPct(it.pnl), { size: size, weight: 'semibold', color: pctColor(it.pnl) }), c && c.pnl, 'start'));
-  const chg = fmtChg(it);
-  if (chg !== '—') {
-    // 幅度站点未下发（普通账号 CHANGE_RATIO_VAL 全为 null），按方向着色：增持/新进=红，减持=绿
-    const chgColor =
-      it.chgRatio != null && !isNaN(it.chgRatio)
-        ? pctColor(it.chgRatio)
-        : it.chgType === '减持'
-        ? C.green
-        : it.chgType
-        ? C.red
-        : C.dim;
-    out.push(col(T('调仓 ' + chg, { size: size, weight: 'semibold', color: chgColor, min: 0.75 }), c && c.chg, 'start'));
+function itemView(it,size,detail,rich) {
+  const small=size==='small', dense=!detail, fs=dense||small?10:13;
+  const main=[T(it.name,{size:fs,weight:'bold',color:C.ink,min:0.72})];
+  if(!small) main.push(caption(it.code,8.5,C.dim));
+  main.push(SP());
+  if(!small || detail) main.push(T(fmtPrice(it.price),{size:fs,weight:'semibold',color:C.ink,mono:true,min:0.85}));
+  if(!small || dense) main.push(quote(it,dense?9:11));
+  const lines=[S(main,{gap:4,align:'center'})];
+  if(detail) {
+    if(small) lines.push(S([caption(it.code,8),SP(),quote(it,9)],{align:'center'}));
+    else {
+      const meta=[];
+      if(it.cost>0) meta.push(caption('成本 '+fmtCost(it.cost)));
+      if(it.pnl!=null) meta.push(caption('成本收益 '+fmtPct(it.pnl),9,pctColor(it.pnl)));
+      if(meta.length) meta.push(SP());
+      if(it.chgType || it.chgRatio!=null) meta.push(caption(fmtChg(it),9,C.ink));
+      if(meta.length && meta[meta.length-1].type==='spacer') meta.pop();
+      if(meta.length) lines.push(S(meta,{gap:6,align:'center'}));
+      if(rich) {
+        const aux=[];
+        if(it.notice) aux.push(caption('推荐 '+it.notice.slice(5),8.5));
+        if(it.noticePnl!=null) aux.push(caption('推荐后 '+fmtPct(it.noticePnl),8.5,pctColor(it.noticePnl)));
+        if(it.tags?.highControl) aux.push(chip('高控',C.gold,C.goldBg));
+        if(size==='large' && it.lag) aux.push(caption(it.lag,8.5));
+        if(size==='large' && it.industry) aux.push(caption(it.industry,8.5));
+        if(aux.length) lines.push(S(aux,{gap:5,align:'center'}));
+      }
+    }
   }
-  return out;
+  return S(lines,{dir:'column',gap:detail?2:0});
 }
-function stockEntry(it, size, dual) {
-  const c = COL[size] || COL.medium;
-  if (size === 'small') {
-    if (!dual) return stockRow(it, true);
-    return S(
-      [
-        S(
-          [
-            col(T(it.name, { size: 9.5, weight: 'semibold', color: C.ink, min: 0.7 }), c.name, 'start'),
-            col(T(it.code, { size: 7, color: C.dim, mono: true }), c.code, 'start'),
-            SP(),
-            col(T(fmtPrice(it.price), { size: 9.5, weight: 'semibold', color: C.ink, mono: true }), c.price, 'end'),
-          ],
-          { gap: 3, align: 'center' }
-        ),
-        S([pctPill(it, 8.5, c), SP()].concat(metaNodes(it, 7.5, false, c)), { gap: 3, align: 'center' }),
-      ],
-      { dir: 'column', gap: 2 }
-    );
-  }
-  if (!dual) return stockRow(it, false);
-  return S(
-    [
-      S(
-        [
-          nameGroup(it, size, 11.5),
-          col(T(it.code, { size: 8, color: C.dim, mono: true }), c.code, 'start'),
-          dateBadge(it, 8, c),
-          SP(),
-          col(T(fmtPrice(it.price), { size: 11.5, weight: 'semibold', color: C.ink, mono: true }), c.price, 'end'),
-          pctPill(it, 11, c),
-        ],
-        { gap: 4, align: 'center' }
-      ),
-      S([col(null, c.chips + 4)].concat(metaNodes(it, 9, true, c)), { gap: 6, align: 'center' }),
-    ],
-    { dir: 'column', gap: 2 }
-  );
-}
-function pctPill(it, size, c) {
-  return col(
-    S([T(fmtPct(it.pct), { size: size, weight: 'bold', color: '#FFFFFF', mono: true })], {
-      bg: pctColor(it.pct),
-      radius: 4,
-      pad: [2, 5, 2, 5],
-    }),
-    c.pct,
-    'end'
-  );
-}
-function dateBadge(it, size, c) {
-  if (!it.notice) return col(null, c && c.date);
-  return col(
-    S([symbol('calendar', size, C.dim), T(it.notice.slice(5), { size: size, color: C.dim, mono: true })], {
-      gap: 2,
-      align: 'center',
-    }),
-    c && c.date,
-    'start'
-  );
-}
-function stockRow(it, compact) {
-  const c = compact ? COL.small : COL.medium;
-  if (compact) {
-    return S(
-      [
-        col(T(it.name, { size: 9.5, weight: 'semibold', color: C.ink, min: 0.7 }), c.name, 'start'),
-        col(T(it.code, { size: 7.5, color: C.dim, mono: true }), c.code, 'start'),
-        SP(),
-        col(T(fmtPrice(it.price), { size: 9.5, weight: 'semibold', color: C.ink, mono: true }), c.price, 'end'),
-        pctPill(it, 8.5, c),
-      ],
-      { gap: 3, align: 'center' }
-    );
-  }
-  return S(
-    [
-      nameGroup(it, 'medium', 11.5),
-      col(T(it.code, { size: 8, color: C.dim, mono: true }), c.code, 'start'),
-      dateBadge(it, 8, c),
-      SP(),
-      col(T(fmtPrice(it.price), { size: 11.5, weight: 'semibold', color: C.ink, mono: true }), c.price, 'end'),
-      pctPill(it, 11, c),
-    ],
-    { gap: 4, align: 'center' }
-  );
-}
-function stockCard(it, three) {
-  const c = COL.large;
-  const main = S(
-    [
-      nameGroup(it, 'large', 15),
-      col(T(it.code, { size: 9.5, color: C.dim, mono: true }), c.code, 'start'),
-      SP(),
-      col(T(fmtPrice(it.price), { size: 15, weight: 'semibold', color: C.ink, mono: true }), c.price, 'end'),
-      pctPill(it, 12.5, c),
-    ],
-    { gap: 5, align: 'center' }
-  );
-  if (!three) {
-    const right = [];
-    if (it.notice) right.push(dateBadge(it, 9.5, c));
-    if (it.industry) right.push(T('· ' + it.industry, { size: 9.5, color: C.dim, min: 0.7 }));
-    const meta = metaNodes(it, 9.5, true, c).concat([SP()], right);
-    return S([main, S([SP()].concat(meta), { gap: 5, align: 'center' })], {
-      dir: 'column',
-      gap: 5,
-      pad: [10, 12, 10, 12],
-      bg: C.glass,
-      radius: 12,
-    });
-  }
-  // 三行卡：主行 / 成本·收益·调仓 / 推荐日期·行业
-  const foot = [];
-  if (it.notice) foot.push(dateBadge(it, 9, c));
-  if (it.noticePnl!=null) foot.push(T('推荐后 '+fmtPct(it.noticePnl),{size:9,color:pctColor(it.noticePnl)}));
-  if (it.lag) foot.push(chip(it.lag,C.gold,C.goldBg));
-  if (it.industry) foot.push(T('· ' + it.industry, { size: 9, color: C.dim, min: 0.7 }));
-  return S(
-    [main, S(metaNodes(it, 10, true, c), { gap: 8, align: 'center' }), S(foot, { gap: 3, align: 'center' })],
-    { dir: 'column', gap: 5, pad: [10, 12, 10, 12], bg: C.glass, radius: 12 }
-  );
-}
-function legend() {
-  const sz = 8;
-  const item = (label, name, fg, bgc) =>
-    S([chip(label, fg, bgc), T(name, { size: sz, color: C.dim })], { gap: 2, align: 'center' });
-  return S(
-    [
-      item('控', '高控', C.gold, C.goldBg),
-      SP(10),
-      item('绩', '重仓绩优', C.purple, C.purpleBg),
-    ],
-    { align: 'center', gap: 0 }
-  );
-}
-
-function header(list, data, cfg) {
-  const n = data.total || list.length;
-  const count = (cfg.days > 0 ? '近' + cfg.days + '天 ' : '') + n + ' 只' + (data.stale ? ' · 缓存' : data.cachedQuote ? ' · 涨幅缓存' : '');
-  return S(
-    [
-      symbol('chart.line.uptrend.xyaxis', 12, C.gold),
-      T('重仓绩优', { size: 13.5, weight: 'bold', color: C.ink }),
-      SP(),
-      T(count, { size: 9, color: data.stale ? C.gold : C.sub, min: 0.8 }),
-      SP(5),
-      T(clockOf(data.at), { size: 9, color: C.dim, mono: true }),
-    ],
-    { gap: 5, align: 'center' }
-  );
-}
-
 function widgetRoot(children) {
-  return {
-    type: 'widget',
-    padding: [4, 12, 4, 12], // 上下留白一致：图例贴底、头部也贴顶
-    gap: 3,
-    backgroundGradient: bg(),
-    refreshAfter: refreshAfter(),
-    children,
-  };
+  return {type:'widget',padding:[8,11,8,11],gap:4,backgroundGradient:bg(),refreshAfter:refreshAfter(),children};
 }
-
-// 行数少时把行距撑开，避免大片留白；行数多时保持紧凑
-function rowGapFor(size, n, rowH, hasLegend) {
-  const H = size === 'large' ? 382 : 170;
-  const fixed = 8 + 16.5 + 12 + (hasLegend ? 12.6 : 0); // padding + 头部 + widget 间隙 + 图例
-  if (n <= 1) return 3;
-  const g = Math.floor((H - fixed - n * rowH) / (n - 1));
-  return Math.max(3, Math.min(8, g));
-}
-
-function buildWidget(data, size, cfg) {
-  const limit = cfg.max > 0 ? cfg.max : ROWS[size] || ROWS.medium;
-  const list = data.list.slice(0, limit);
-  if (!list.length) return widgetRoot([header([],data,cfg), T('当前筛选范围没有标的', {color:C.sub})]);
-  const hasLegend = size !== 'small';
-  const useCards = size === 'large' && list.length <= 5;
-  const dual = (size === 'small' || size === 'medium') && list.length <= 3;
-  let body;
-// 标的按正常间距紧凑排列，位置不被拉伸
-  if (useCards) {
-    const three = list.length <= 4;
-    body = S(list.map((it) => stockCard(it, three)), { dir: 'column', gap: 10 });
-  } else {
-    const rowH = dual ? (size === 'small' ? 30 : 33.5) : 15.5;
-    const gap = Math.max(2, Math.floor(rowGapFor(size, list.length, rowH, hasLegend) / 2));
-    // 行间加 1pt 分隔线，列表更表格化
-    const kids = [];
-    list.forEach((it, i) => {
-      if (i > 0) kids.push(S([], { h: 1, bg: C.line }));
-      kids.push(stockEntry(it, size, dual));
-    });
-    body = S(kids, { dir: 'column', gap: gap });
-  }
-  // 头部 → 标的列表 → （弹性留白）→ 图例，图例固定左下角
-  const children = [header(list, data, cfg), body, SP()];
-  if (hasLegend) children.push(legend(size));
+function buildWidget(data,size,cfg) {
+  const small=size==='small', large=size==='large', cap=small?5:large?14:6;
+  const list=data.list.slice(0,Math.min(cap,cfg.max>0?cfg.max:cap)), n=list.length,total=data.total??data.list.length;
+  const count=(n<total?n+'/'+total:total)+'只';
+  const top=[T('重仓绩优',{size:small?12:14,weight:'bold',color:C.ink}),SP(),caption((cfg.days?'近'+cfg.days+'天 · ':'')+count,small?8:9)];
+  const state=data.stale?'缓存':data.cachedQuote?'涨幅缓存':'';
+  if(!small) top.push(caption((state?state+' ':'')+clockOf(data.at),8.5,state?C.gold:C.dim));
+  const children=[S(top,{gap:5,align:'center'})];
+  if(small&&state) children.push(caption(state,8,C.gold));
+  if(!n) return widgetRoot(children.concat(caption('当前筛选范围没有标的')));
+  const detail=n<=(small?2:large?7:3), rich=n<=(large?5:2);
+  const rows=[];
+  list.forEach((it,i)=>{if(i&&detail) rows.push(S([],{h:1,bg:C.line}));rows.push(itemView(it,size,detail,rich));});
+  children.push(S(rows,{dir:'column',gap:detail?(rich?4:2):2}));
   return widgetRoot(children);
 }
 
