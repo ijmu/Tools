@@ -49,6 +49,8 @@ function readEnv(ctx) {
     streakPerRun: Math.min(num('DL_STREAK_PER_RUN', 1), 30),
     delay: Math.max(num('DL_DELAY_MS', 800), 300),
     jwtManual: pick('DL_JWT', ''),
+    user: pick('DL_USER', ''),
+    pass: pick('DL_PASS', ''),
   };
 }
 
@@ -76,7 +78,9 @@ function jwtPayload(jwt) {
 
 // ── HTTP 层（带 Bearer） ───────────────────────────────────────────
 async function api(ctx, jwt, method, url, body) {
-  const h = { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' };
+  const h = {};
+  if (jwt) h.Authorization = 'Bearer ' + jwt;
+  h['Content-Type'] = 'application/json';
   const req = { headers: h, timeout: 15000 };
   if (body != null) req.body = JSON.stringify(body);
   const resp = method === 'POST' || method === 'PUT' || method === 'PATCH'
@@ -87,7 +91,7 @@ async function api(ctx, jwt, method, url, body) {
   try { text = await resp.text(); } catch {}
   let json = null;
   try { json = JSON.parse(text); } catch {}
-  return { status: status || 0, json, text };
+  return { status: status || 0, json, text, headers: (resp && resp.headers) || null };
 }
 
 // ── 用户信息 ───────────────────────────────────────────────────────
@@ -228,7 +232,26 @@ export default async function (ctx) {
   let jwt = cfg.jwtManual;
   let src = 'manual';
   if (!jwt) { jwt = ctx.storage.get('dl_jwt') || ''; src = 'capture'; }
-  if (!jwt) { jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '没有 JWT：先打开多邻国 App 刷一页触发捕获，或在模块设置贴 DL_JWT', at: Date.now() }); return; }
+  if (!jwt && cfg.user && cfg.pass) {
+    // 账号密码登录：POST /2017-06-30/login，响应头 jwt 即 token（无需 MITM）
+    try {
+      const r = await api(ctx, '', 'POST', 'https://www.duolingo.com/2017-06-30/login', {
+        identifier: cfg.user, password: cfg.pass,
+      });
+      const tk = r.headers && r.headers.get ? (r.headers.get('jwt') || '') : '';
+      if (r.status === 200 && tk) {
+        jwt = tk; src = 'login';
+        ctx.storage.set('dl_jwt', tk); ctx.storage.set('dl_jwt_at', String(Date.now()));
+      } else {
+        jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '账密登录失败 HTTP ' + r.status + '：检查 DL_USER/DL_PASS', at: Date.now() });
+        return;
+      }
+    } catch (e) {
+      jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '账密登录异常：' + String(e.message || e).slice(0, 80), at: Date.now() });
+      return;
+    }
+  }
+  if (!jwt) { jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '没有 JWT：模块设置填 DL_USER/DL_PASS（推荐），或打开多邻国 App 触发捕获，或贴 DL_JWT', at: Date.now() }); return; }
 
   const payload = jwtPayload(jwt);
   if (!payload || !payload.sub) { jset(ctx, 'dl_stat', { mode: cfg.mode, msg: 'JWT 解析失败，检查 token', at: Date.now() }); return; }
