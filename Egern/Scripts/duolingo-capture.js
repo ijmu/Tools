@@ -8,9 +8,17 @@ export default async function (ctx) {
     const req = ctx && ctx.request;
     if (!req) return {};
     const auth = req.headers && req.headers.get ? req.headers.get('authorization') : null;
-    if (!auth || !/^Bearer\s+/i.test(auth)) return {};
-    const jwt = auth.replace(/^Bearer\s+/i, '').trim();
-    if (jwt.length < 40) return {};
+    let jwt = '';
+    if (auth && /^Bearer\s+/i.test(auth)) jwt = auth.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) {
+      // 兜底：部分端点把 token 放在 cookie 里
+      const cookie = req.headers && req.headers.get ? req.headers.get('cookie') : null;
+      if (cookie) {
+        const m = /(?:^|;\s*)jwt_token=([^;]+)/.exec(cookie);
+        if (m) jwt = m[1].trim();
+      }
+    }
+    if (!jwt || jwt.length < 40) return {};
     if (ctx.storage.get('dl_jwt') !== jwt) {
       ctx.storage.set('dl_jwt', jwt);
       ctx.storage.set('dl_jwt_at', String(Date.now()));
