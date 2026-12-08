@@ -24,13 +24,13 @@ const C = {
   green: dyn('#12885A', '#5CD69B'),
   purple: dyn('#6B4FC0', '#B49BFF'),
   purpleBg: dyn('#EDE7FF', '#2C2350'),
-  glass: dyn('#FFFFFFB8', '#FFFFFF14'),
+  glass: dyn('#FFFFFFB8', '#FFFFFF1A'),
 };
 
 function bg() {
   return {
     type: 'linear',
-    colors: [dyn('#FFFFFF', '#0F1A2E'), dyn('#F1F5FB', '#0B1425'), dyn('#E6EDF7', '#07101D')],
+    colors: [dyn('#FFF1F0', '#2A0E10'), dyn('#F4F0FF', '#140F26'), dyn('#EEF6FF', '#07121F')],
     stops: [0, 0.52, 1],
     startPoint: { x: 0, y: 0 },
     endPoint: { x: 1, y: 1 },
@@ -438,7 +438,7 @@ function itemView(it,size,detail,rich) {
       if(it.cost>0) meta.push(caption('成本 '+fmtCost(it.cost)));
       if(it.pnl!=null) meta.push(caption('成本收益 '+fmtPct(it.pnl),9,pctColor(it.pnl)));
       if(meta.length) meta.push(SP());
-      if(it.chgType || it.chgRatio!=null) meta.push(caption(fmtChg(it),9,C.ink));
+      if(it.chgType || it.chgRatio!=null) meta.push(chip(fmtChg(it),C.purple,C.purpleBg));
       if(meta.length && meta[meta.length-1].type==='spacer') meta.pop();
       if(meta.length) lines.push(S(meta,{gap:6,align:'center'}));
       if(rich) {
@@ -448,11 +448,12 @@ function itemView(it,size,detail,rich) {
         if(it.tags?.highControl) aux.push(chip('高控',C.gold,C.goldBg));
         if(size==='large' && it.lag) aux.push(caption(it.lag,8.5));
         if(size==='large' && it.industry) aux.push(caption(it.industry,8.5));
-        if(aux.length) lines.push(S(aux,{gap:5,align:'center'}));
+        if(aux.length) lines.push(S([...aux,SP()],{gap:5,align:'center'}));
       }
     }
   }
-  return S(lines,{dir:'column',gap:detail?2:0});
+  const glass=detail && rich && !small;
+  return S(lines,{dir:'column',gap:detail?2:0,...(glass?{bg:C.glass,radius:12,pad:[4,8,4,8]}:{})});
 }
 function widgetRoot(children) {
   return {type:'widget',padding:[8,11,8,11],gap:4,backgroundGradient:bg(),refreshAfter:refreshAfter(),children};
@@ -461,7 +462,7 @@ function buildWidget(data,size,cfg) {
   const small=size==='small', large=size==='large', cap=small?5:large?14:6;
   const list=data.list.slice(0,Math.min(cap,cfg.max>0?cfg.max:cap)), n=list.length,total=data.total??data.list.length;
   const count=(n<total?n+'/'+total:total)+'只';
-  const top=[T('重仓绩优',{size:small?12:14,weight:'bold',color:C.ink}),SP(),caption((cfg.days?'近'+cfg.days+'天 · ':'')+count,small?8:9)];
+  const top=[...(!small?[S([symbol('chart.line.uptrend.xyaxis',12,C.gold)],{bg:C.goldBg,radius:6,pad:[3,4,3,4]})]:[]),T('重仓绩优',{size:small?12:14,weight:'bold',color:C.ink}),SP(),caption((cfg.days?'近'+cfg.days+'天 · ':'')+count,small?8:9)];
   const state=data.stale?'缓存':data.cachedQuote?'涨幅缓存':'';
   if(!small) top.push(caption((state?state+' ':'')+clockOf(data.at),8.5,state?C.gold:C.dim));
   const children=[S(top,{gap:5,align:'center'})];
@@ -469,7 +470,7 @@ function buildWidget(data,size,cfg) {
   if(!n) return widgetRoot(children.concat(caption('当前筛选范围没有标的')));
   const detail=n<=(small?2:large?7:3), rich=n<=(large?5:2);
   const rows=[];
-  list.forEach((it,i)=>{if(i&&detail) rows.push(S([],{h:1,bg:C.line}));rows.push(itemView(it,size,detail,rich));});
+  list.forEach((it,i)=>{if(i&&detail&&(!rich||small)) rows.push(S([],{h:1,bg:C.line}));rows.push(itemView(it,size,detail,rich));});
   children.push(S(rows,{dir:'column',gap:detail?(rich?4:2):2}));
   return widgetRoot(children);
 }
