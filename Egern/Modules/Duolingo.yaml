@@ -92,18 +92,18 @@ scriptings:
   - http_request:
       name: duolingo-capture
       match: "^https://[^/]*duolingo\\.com/"
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@main/Egern/Scripts/duolingo-capture.js?v=3
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@7d7a9eddcb47ab60c3def148079a3eb39bd571ab/Egern/Scripts/duolingo-capture.js?v=3
       update_interval: 86400
       timeout: 15
   - schedule:
       name: duolingo-farm
       cron: "*/5 * * * *"
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@main/Egern/Scripts/duolingo-farm.js
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@7d7a9eddcb47ab60c3def148079a3eb39bd571ab/Egern/Scripts/duolingo-farm.js
       update_interval: 86400
       timeout: 60
   - generic:
       name: duolingo
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@main/Egern/Scripts/duolingo-widget.js
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@7d7a9eddcb47ab60c3def148079a3eb39bd571ab/Egern/Scripts/duolingo-widget.js
       timeout: 15
 
 widgets:
