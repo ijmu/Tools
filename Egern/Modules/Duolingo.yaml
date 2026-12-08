@@ -13,7 +13,8 @@
 # 【安装】
 # 1. Egern → 模块 → 添加，粘贴上方订阅地址。
 # 2. 模块设置：PROXY 填现有代理组名；DL_MODE 选刷取模式（默认 off，选好才动手）。
-# 3. 首次拿 token：开着此模块打开多邻国 App 随便刷一页，捕获脚本自动存 JWT。
+# 3. 模块设置里填 DL_USER / DL_PASS（多邻国账号密码），脚本自动登录拿 token，全程无需 MITM。
+#    （备选：开着模块打开多邻国 App 触发捕获，或手动贴 DL_JWT）
 # 4. 在小组件画廊添加「Duolingo」查看状态与收益。
 #
 # 【参数】
@@ -58,6 +59,13 @@ env_schema:
     description: xp=刷经验 / gems=刷宝石 / streak=补连胜 / mixed=全都要 / off=停用
     default_value: "off"
     options: [off, xp, gems, streak, mixed]
+  DL_USER:
+    name: 多邻国账号
+    description: Duolingo 用户名/邮箱（推荐填写，脚本自动登录拿 token，无需 MITM）
+    default_value: ""
+  DL_PASS:
+    name: 多邻国密码
+    description: Duolingo 密码（与 DL_USER 配套；只存在你的模块设置里，不上传）
   DL_XP_PER_RUN:
     name: 每轮 XP 次数
     description: 每次 cron 触发最多刷几轮 XP（1 轮≈499 XP；默认 1，最大 10）
