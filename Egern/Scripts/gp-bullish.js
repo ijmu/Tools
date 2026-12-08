@@ -1,33 +1,12 @@
-/* [组C优化 2026-12-04] ①提速：看多/重仓两次持仓请求改并行；realtime 分批并行；新增「新鲜窗口」——缓存未过一个刷新周期（交易时段 5min/其余 30min，与 refreshAfter 同口径）直接复用，重复刷新零网络请求。
- * ②缓存兜底加强：读缓存统一走 parseCache（坏 JSON/空表/TTL 过期安全），返回前按当前 GP_SORT 重排（sortList 纯函数），换排序不再显示旧顺序。
- * ③删死代码：todayStr、err.format、fmtPnl（与 fmtPct 重复）、widgetRoot/legend/tagChips 的未用参数、header 里的恒同三元；对 null 条目/畸形 cfg 防御（buildList 不再可能抛）。
- * ④env 变量名/默认值、storage 键（gp-bullish:v1:*）与组件结构均不变；缓存键沿用 cache:site:days。新增 __internals 供离线测试。
+/** Egern 看多标的 · 对齐公开 app.js?v=138 的默认持仓视图。
+ * 保留 GP_SITE/USER/PASS/DAYS/SORT/MAX、尺寸和刷新周期。缓存仍以 v1 解析，
+ * 新结果按站点和账号隔离；未绑定账号的旧缓存仅供已授权行匹配行情。
  */
-/**
- * 看多标的 · Egern 小组件脚本（generic）
- *
- * 【用途 / 调用入口】
- * 由 Egern/Modules/gp-bullish.yaml 注册为 gp-bullish，读取平台推荐标的并展示行情与持仓信息。
- *
- * 【环境变量】
- * GP_SITE：平台地址，默认 https://gp.xsian.top；GP_USER / GP_PASS：登录信息。
- * GP_DAYS：最近推荐天数，默认 7，填 0 不限制日期。
- * GP_SORT：date（默认）/ pct / pnl；GP_MAX：最大显示数量，留空按尺寸适配。
- *
- * 【刷新 / 缓存】
- * 交易时段约 5 分钟刷新，其他时段约 30 分钟刷新。
- * 请求失败时可回退至 3 小时内缓存；缓存命名空间为 gp-bullish:v1:。
- *
- * 【数据来源 / 维护边界】
- * 数据来自 GP_SITE 指定的平台。接口、登录流程或字段变化时需重新核对。
- * 维护时不得记录或输出用户登录信息，不得借注释整理改动抓取、缓存、排序或 Widget DSL。
- */
-
 const NS = 'gp-bullish:v1:';
 const DEFAULT_SITE = 'https://gp.xsian.top';
 const UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
-const PAGE_SIZE = 300;
+const PAGE_SIZE = 200;
 const ROWS = { small: 8, medium: 6, large: 17 };
 
 // ─── 颜色（light / dark 动态色） ───
@@ -168,31 +147,15 @@ function headers(cfg, extra) {
   );
 }
 
-function toForm(obj) {
-  const parts = [];
-  for (const k of Object.keys(obj)) {
-    parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(obj[k] == null ? '' : obj[k]));
-  }
-  return parts.join('&');
-}
-
-// mode: 'json' = 预序列化字符串 | 'obj' = 直接把对象交给宿主序列化 | 'form' = 表单编码
-async function httpJson(ctx, cfg, path, opts) {
-  opts = opts || {};
-  const url = cfg.site + path;
-  const h = headers(cfg, opts.headers);
-  const mode = opts.mode || 'json';
+// 与浏览器保持相同 JSON body；认证失败不重发表单，也不展示原始错误正文。
+async function httpJson(ctx,cfg,path,opts={}) {
+  const url=cfg.site+path, h=headers(cfg,opts.headers);
+  const req={headers:h,timeout:opts.timeout||15000};
   let resp;
-  if (opts.body != null) {
-    h['Content-Type'] = mode === 'form' ? 'application/x-www-form-urlencoded' : 'application/json';
-    const req = { headers: h, timeout: opts.timeout || 20000 };
-    if (mode === 'obj') req.body = opts.body;
-    else if (mode === 'form') req.body = toForm(opts.body);
-    else req.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
-    resp = await ctx.http.post(url, req);
-  } else {
-    resp = await ctx.http.get(url, { headers: h, timeout: opts.timeout || 20000 });
-  }
+  if(opts.body!=null) {
+    h['Content-Type']='application/json'; req.body=JSON.stringify(opts.body);
+    resp=await ctx.http.post(url,req);
+  } else resp=await ctx.http.get(url,req);
   const status = resp && resp.status;
   let text = '';
   try {
@@ -202,109 +165,114 @@ async function httpJson(ctx, cfg, path, opts) {
   try {
     json = JSON.parse(text);
   } catch (e) {}
-  const msg = (json && (json.message || json.msg)) || String(text || '').trim().slice(0, 70);
-  const err = new Error((status ? 'HTTP ' + status + ' @ ' + path : '@ ' + path) + (msg ? ' · ' + msg : ''));
+  const err = new Error(status ? 'HTTP ' + status + ' · ' + path.split('?')[0] : '网络请求失败');
   err.status = status;
-  err.authDead = status === 401 || status === 403;
-  if (!resp || !status || status >= 400) throw err;
-  if (!json) throw new Error(path + ' 未返回 JSON · ' + String(text).slice(0, 70));
+  if (!resp || !status || status < 200 || status >= 300) throw err;
+  if (!json || typeof json !== 'object') throw new Error('站点未返回有效 JSON');
   return json;
 }
 
-// 登录：成功拿 token；若服务端要求「原设备确认」则轮询
-// 宿主把 POST body 丢掉时会拿到 400「无效的请求格式」，所以换三种 body 形态各试一次
-async function login(ctx, cfg) {
-  if (!cfg.user || !cfg.pass) throw new Error('模块设置里缺少账号或密码');
-  const payload = { username: cfg.user, password: cfg.pass, public_ip: storeGet(ctx, 'ip') || '' };
-  const modes = ['json', 'obj', 'form'];
-  let lastErr = null;
-  for (let i = 0; i < modes.length; i++) {
-    const mode = modes[i];
+function scope(cfg) { return encodeURIComponent(cfg.site) + ':' + encodeURIComponent(cfg.user); }
+function cacheKey(cfg) { return 'heavy:' + scope(cfg) + ':' + cfg.days; }
+function grantKey(cfg) { return 'grant:' + scope(cfg); }
+function invalidate(ctx,cfg) { storeSet(ctx,grantKey(cfg),''); storeSet(ctx,cacheKey(cfg),''); }
+function bindGrant(ctx,cfg,p) {
+  const role=JSON.stringify([p.admin,p.fields.slice().sort()]);
+  let old;
+  try { old=JSON.parse(storeGet(ctx,grantKey(cfg))); } catch(_) {}
+  if(!old || old.role!==role || !old.epoch) {
+    old={role,epoch:String(Date.now())+':'+Math.random()};
+    storeSet(ctx,grantKey(cfg),JSON.stringify(old));
+  }
+  return JSON.stringify(old);
+}
+function stop(msg) { const e = new Error(msg); e.noCache = true; return e; }
+function denied(e) { return e.noCache || [400,401,403,404,408,429].includes(e.status); }
+function profile(j, token, cfg) {
+  if (j.username && j.username !== cfg.user) throw stop('会话与当前账号不符');
+  return { token, admin: j.is_admin === true || j.is_admin === 1, fields: Array.isArray(j.fields) ? j.fields : [] };
+}
+async function session(ctx, cfg) {
+  const key = 'session:' + scope(cfg), saved = storeGet(ctx,key);
+  if (saved) {
     try {
-      const j = await httpJson(ctx, cfg, '/api/login', { body: payload, mode });
-      return await adoptLogin(ctx, cfg, j, mode);
-    } catch (e) {
-      if (e.status !== 400) throw e;
-      lastErr = e;
+      const j = await httpJson(ctx,cfg,'/api/verify',{headers:{Authorization:'Bearer '+saved}});
+      if (j.success === false) throw stop('会话无效');
+      return profile(j,saved,cfg);
+    } catch(e) { if(e.status !== 401) throw e; storeSet(ctx,key,''); invalidate(ctx,cfg); }
+  }
+  // 登录及设备确认走网站正常流程；不主动获取公网 IP，不回显响应体。
+  let j = await httpJson(ctx,cfg,'/api/login',{body:{username:cfg.user,password:cfg.pass,public_ip:''}});
+  if (!j.success && j.pending && j.req_id) {
+    const id = encodeURIComponent(j.req_id);
+    for (let i=0; i<8 && !(j.success && j.token); i++) {
+      await new Promise(r=>setTimeout(r,2000));
+      j = await httpJson(ctx,cfg,'/api/login_status?req_id='+id+'&_t='+Date.now());
+      if(j.pending === false && !j.success) throw stop('登录未获批准');
     }
   }
-  throw lastErr || new Error('登录失败');
+  if (!j.success || typeof j.token !== 'string' || !j.token) throw stop('登录未成功；如需设备确认，请在网页端处理');
+  const p = profile(j,j.token,cfg); storeSet(ctx,key,j.token); return p;
 }
-
-async function adoptLogin(ctx, cfg, j, mode) {
-  if (j.success && j.token) {
-    storeSet(ctx, 'token', j.token);
-    storeSet(ctx, 'token_at', String(Date.now()));
-    storeSet(ctx, 'login_mode', mode);
-    return j.token;
-  }
-  if (j.pending && j.req_id) {
-    // 另一端（网页/已登录设备）需要在 60 秒内点「允许」
-    for (let i = 0; i < 10; i++) {
-      await new Promise((r) => setTimeout(r, 2500));
-      const s = await httpJson(ctx, cfg, '/api/login_status?req_id=' + encodeURIComponent(j.req_id));
-      if (s && s.success && s.token) {
-        storeSet(ctx, 'token', s.token);
-        storeSet(ctx, 'token_at', String(Date.now()));
-        return s.token;
-      }
-    }
-    throw new Error('需在网页端点「允许」新设备登录');
-  }
-  throw new Error(j.message || '账号或密码错误');
+function num(v) { return (typeof v==='number' || (typeof v==='string' && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : null; }
+function padCode(v) { const s=String(v == null ? '' : v).trim(); return /^\d{1,6}$/.test(s) ? s.padStart(6,'0') : ''; }
+function visible(p,cols,k) {
+  if (p.admin) return true;
+  const fields = k === 'QUALITY_PICK' || !Array.isArray(cols) || !cols.length ? p.fields : cols;
+  return fields.includes('ALL') || fields.includes(k);
 }
-
-async function ensureToken(ctx, cfg, force) {
-  if (!force) {
-    const t = storeGet(ctx, 'token');
-    if (t) return t;
-  }
-  return login(ctx, cfg);
-}// ─── 数据层：拉取 / 打标 / 排序 ───
-function isTrue(v) {
-  return v === 1 || v === true || v === '1' || v === 'true';
+function flag(v,fallback) {
+  if(v===1 || v===true || v==='1' || v==='true') return true;
+  if(v===0 || v===false || v==='0' || v==='false') return false;
+  return v == null && fallback;
 }
-
-function tagsOf(it) {
+function project(it,cols,p) {
+  if(!it || !padCode(it.SECURITY_CODE)) return null;
+  const show=k=>visible(p,cols,k), get=k=>show(k)?it[k]:null;
+  const score=num(get('FINANCIAL_SCORE')), change=show('CHANGE_RATIO_VAL')?it.CHANGE_TYPE:null;
+  const quality=show('QUALITY_PICK') && flag(it.IS_QUALITY_PICK, num(it.SIGNAL_SCORE)>=4 || (score>=90 && ['增持','新进'].includes(change)));
+  const strong=show('QUALITY_PICK') && it.SIGNAL_LEVEL==='强烈看多';
+  const heavy=show('QUALITY_PICK') && flag(it.IS_HEAVY_QUALITY,(quality || strong || it.SIGNAL_LEVEL==='看多') && score>=62 && show('CHANGE_RATIO_VAL') && num(it.CHANGE_RATIO_VAL ?? it.HOLD_RATIO_CHANGE)>=1);
+  const code=padCode(it.SECURITY_CODE), price=num(get('CURRENT_PRICE'));
+  const date=String(get('NOTICE_DATE') || '').trim();
+  const rest=date.slice(4), year=/^\d{4}/.test(date)?date.slice(0,4):'';
+  const end=/[一1]/.test(rest)?'03-31':/[中半2]/.test(rest)?'06-30':/[三3]/.test(rest)?'09-30':/[年4]/.test(rest)?'12-31':'';
+  const notice=/^\d{4}-\d{2}-\d{2}/.test(date)?date.slice(0,10):year&&end?year+'-'+end:'';
+  const cost=num(get('REPORT_PRICE')), open=num(get('NOTICE_OPEN_PRICE'));
+  const lag=cost>0 && open>0 ? (open-cost)/cost*100 : null;
+  const highControl=show('HOLD_NUM') && num(it.FREE_HOLDNUM_RATIO)>=10;
+  const flowShare=p.admin && change==='新进';
+  const ratio=num(it.CHANGE_RATIO_VAL);
+  const chgRatio=!p.admin ? null : flowShare ? (num(it.FREE_HOLDNUM_RATIO) || (ratio>0?ratio:null)) : ratio;
   return {
-    quality: isTrue(it.IS_QUALITY_PICK), // 极力推荐
-    strong: it.SIGNAL_LEVEL === '强烈看多', // 强烈看多
-    heavy: isTrue(it.IS_HEAVY_QUALITY), // 重仓绩优
+    code,name:String(it.SECURITY_NAME_ABBR||code),price,pct:null,cost,
+    pnl:num(get('CURRENT_PNL_RATIO')),open,noticePnl:num(get('NOTICE_PNL_RATIO')),
+    chgRatio,flowShare,chgType:change||'',industry:String(get('INDUSTRY')||''),notice,
+    tags:{heavy,highControl}, lag:lag==null?'':lag>=5?'抢跑':Math.abs(lag)<=1.5?'同频':'',
+    canQuote:price!=null,held:num(get('HOLD_NUM'))>0,
   };
 }
-
-async function fetchHoldings(ctx, cfg, token, kind) {
-  const q =
-    kind === 'bullish' ? 'onlyBullish=1&onlyHeavyQuality=0' : 'onlyHeavyQuality=1&onlyBullish=0';
-  const path =
-    '/api/holdings?page=1&pageSize=' +
-    PAGE_SIZE +
-    '&tab=all&search=&timeFilter=latest&sortCol=NOTICE_DATE&sortOrder=desc&filters=%7B%7D&' +
-    q;
-  const j = await httpJson(ctx, cfg, path, { headers: { Authorization: 'Bearer ' + token } });
-  return Array.isArray(j.items) ? j.items : [];
+async function fetchHoldings(ctx,cfg,p) {
+  const rows=[],headers={Authorization:'Bearer '+p.token};
+  for(let page=1;;page++) {
+    const path='/api/holdings?page='+page+'&pageSize='+PAGE_SIZE+'&tab=all&search=&timeFilter=latest&sortCol=NOTICE_DATE&sortOrder=desc&filters=%7B%7D&onlyBullish=0&onlyHeavyQuality=1&_t='+Date.now();
+    const j=await httpJson(ctx,cfg,path,{headers});
+    if (!Array.isArray(j.items)) throw new Error('持仓响应格式不正确');
+    for(const it of j.items){const row=project(it,j.visibleColumns,p); if(row) rows.push(row);}
+    if(page >= (num(j.totalPages)||1) || !j.items.length) break;
+    if(page>=50) throw new Error('持仓分页超出组件上限');
+  }
+  return rows;
 }
-
-async function fetchRealtime(ctx, cfg, token, codes) {
-  const out = {};
-  const batches = [];
-  for (let i = 0; i < codes.length; i += 60) batches.push(codes.slice(i, i + 60));
-  // 分批并行：单批失败不影响整体（改用持仓快照价），与旧逐批串行语义一致
-  const rs = await Promise.all(batches.map((batch) =>
-    httpJson(ctx, cfg, '/api/realtime_price?codes=' + batch.join(','), {
-      headers: { Authorization: 'Bearer ' + token },
-      timeout: 15000,
-    }).catch(() => null)
-  ));
-  for (const j of rs) {
-    const px = j && j.prices;
-    if (px && typeof px === 'object') for (const k of Object.keys(px)) out[k] = px[k];
+async function fetchRealtime(ctx,cfg,p,codes) {
+  const out={};
+  for(let i=0;i<codes.length;i+=PAGE_SIZE){
+    try {
+      const j=await httpJson(ctx,cfg,'/api/realtime_price?codes='+codes.slice(i,i+PAGE_SIZE).join(',')+'&_t='+Date.now(),{headers:{Authorization:'Bearer '+p.token},timeout:8000});
+      Object.assign(out,j.prices||{});
+    } catch(e){if(denied(e)) throw e; /* 无行情时保留已授权的快照 */}
   }
   return out;
-}
-
-function padCode(c) {
-  return String(c == null ? '' : c).padStart(6, '0');
 }
 
 // 本地时区的「N 天前」日期串（YYYY-MM-DD）
@@ -331,7 +299,7 @@ function sortList(list, sort) {
       return (b.pct == null ? -999 : b.pct) - (a.pct == null ? -999 : a.pct);
     }
     if (s === 'pnl') {
-      const p = (isNaN(b.pnl) ? -9999 : b.pnl) - (isNaN(a.pnl) ? -9999 : a.pnl);
+      const p = (b.pnl == null || isNaN(b.pnl) ? -9999 : b.pnl) - (a.pnl == null || isNaN(a.pnl) ? -9999 : a.pnl);
       if (p) return p;
     }
     return (b.pct == null ? -999 : b.pct) - (a.pct == null ? -999 : a.pct);
@@ -339,69 +307,42 @@ function sortList(list, sort) {
   return arr;
 }
 
-function buildList(items, quotes, cfg) {
-  if (!cfg) cfg = {};
-  if (!Array.isArray(items)) items = [];
-  if (!quotes || typeof quotes !== 'object') quotes = {};
-  const map = new Map();
-  const cut = cfg.days > 0 ? cutoffDate(cfg.days) : '';
-
-  for (const it of items) {
-    if (!it || typeof it !== 'object') continue;   // 畸形条目直接跳过（原实现会抛 TypeError）
-    const code = padCode(it.SECURITY_CODE);
-    const tags = tagsOf(it);
-    if (!tags.quality && !tags.strong && !tags.heavy) continue;
-    if (map.has(code)) continue;
-    const notice = String(it.NOTICE_DATE || '').slice(0, 10);
-    // 只留新鲜推荐的：日期早于截止日的直接丢；日期异常的（未来/空）保留并标 —
-    if (cut && /^\d{4}-\d{2}-\d{2}$/.test(notice) && notice < cut) continue;
-    const q = quotes[code] || {};
-    const price = Number(q.price) > 0 ? Number(q.price) : Number(it.CURRENT_PRICE) || 0;
-    const pct = q.change_pct == null || isNaN(Number(q.change_pct)) ? null : Number(q.change_pct);
-    map.set(code, {
-      name: String(it.SECURITY_NAME_ABBR || q.name || '').trim() || code,
-      code,
-      price,
-      pct,
-      pnl: Number(it.CURRENT_PNL_RATIO),
-      cost: Number(it.REPORT_PRICE),
-      chgRatio: it.CHANGE_RATIO_VAL == null || it.CHANGE_RATIO_VAL === '' ? null : Number(it.CHANGE_RATIO_VAL),
-      chgType: String(it.CHANGE_TYPE || '').trim(),
-      industry: String(it.INDUSTRY || '').trim(),
-      notice,
-      tags,
-    });
-  }
-  return sortList(Array.from(map.values()), cfg.sort);
-}
-
-// 拉一轮完整数据（含一次 401 重登）
-async function loadData(ctx, cfg) {
-  let token = await ensureToken(ctx, cfg, false);
-  let items, quotes;
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function loadData(ctx,cfg) {
+  let p=await session(ctx,cfg), rows,quotes,grant;
+  const cut=cfg.days>0 ? cutoffDate(cfg.days) : '';
+  for(let attempt=0;;attempt++) {
     try {
-      const [bull, heavy] = await Promise.all([
-        fetchHoldings(ctx, cfg, token, 'bullish'),
-        fetchHoldings(ctx, cfg, token, 'heavy'),
-      ]);
-      items = bull.concat(heavy);
-      const codes = Array.from(new Set(items.map((x) => padCode(x.SECURITY_CODE))));
-      quotes = await fetchRealtime(ctx, cfg, token, codes);
-      break;
-    } catch (e) {
-      if (e.authDead && attempt === 0) {
-        token = await ensureToken(ctx, cfg, true);
-        continue;
+      grant=bindGrant(ctx,cfg,p);
+      const map=new Map();
+      for(const r of await fetchHoldings(ctx,cfg,p)) {
+        if(cut && r.notice && r.notice<cut) continue;
+        if(!map.has(r.code)) map.set(r.code,r); // 服务端按公告日期倒序
       }
-      throw e;
+      rows=Array.from(map.values());
+      quotes=await fetchRealtime(ctx,cfg,p,rows.filter(x=>x.canQuote).map(x=>x.code)); break;
+    } catch(e){
+      if(e.status!==401 || attempt) throw e;
+      storeSet(ctx,'session:'+scope(cfg),''); invalidate(ctx,cfg); p=await session(ctx,cfg);
     }
   }
-  const list = buildList(items, quotes, cfg);
-  if (!list.length) throw new Error(cfg.days > 0 ? '近 ' + cfg.days + ' 天没有新推荐的标的' : '三个标签当前都没有标的');
-  const ck = 'cache:' + cfg.site + ':' + cfg.days;
-  storeSet(ctx, ck, JSON.stringify({ at: Date.now(), total: list.length, list: list.slice(0, 60) }));
-  return { list, total: list.length, at: Date.now(), stale: false };
+  // 旧版 cache:site:days 无账号且混有看多集合，不直接当成新版结果。
+  // 仅在当前账号已得到同一股票、同一正价格时复用短期同日涨幅，且明确标记缓存。
+  const old=parseCache(storeGet(ctx,'cache:'+cfg.site+':'+cfg.days),cadenceMs(new Date()));
+  const prev=new Map(old && new Date(old.at).toDateString()===new Date().toDateString()?old.list.map(r=>[r.code,r]):[]);
+  let cachedQuote=false;
+  for(const r of rows) {
+    const q=quotes[r.code];
+    if(r.canQuote && q && num(q.price)>0) {
+      r.price=num(q.price); r.pct=num(q.change_pct);
+      if(r.pnl!=null && r.cost>0 && r.held) r.pnl=Number(((r.price/r.cost-1)*100).toFixed(2));
+      if(r.noticePnl!=null && r.open>0) r.noticePnl=Number(((r.price/r.open-1)*100).toFixed(2));
+    } else if(r.canQuote && prev.has(r.code) && r.price>0 && prev.get(r.code).price===r.price && num(prev.get(r.code).pct)!=null){
+      r.pct=num(prev.get(r.code).pct); cachedQuote=true;
+    }
+    delete r.canQuote; delete r.held;
+  }
+  const list=sortList(rows,cfg.sort), data={at:Date.now(),total:list.length,list,cachedQuote,grant};
+  storeSet(ctx,cacheKey(cfg),JSON.stringify(data)); return data;
 }
 
 // 缓存只在拉取失败时兜底：按站点隔离（换网址不串数据），且超过 3 小时视为过期不用
@@ -412,23 +353,24 @@ function parseCache(raw, ttl) {
   if (!raw) return null;
   let d = null;
   try { d = JSON.parse(raw); } catch (e) { return null; }
-  if (!d || !Array.isArray(d.list) || !d.list.length) return null;
+  if (!d || !Array.isArray(d.list) || !d.list.every(r=>r && typeof r==='object' && padCode(r.code) && typeof r.name==='string' && (r.notice==null || typeof r.notice==='string') && (r.cost==null || typeof r.cost==='number') && (r.chgRatio==null || typeof r.chgRatio==='number'))) return null;
   const at = Number(d.at) || 0;
+  if (!(at>0) || at>Date.now()) return null;
   if (Number.isFinite(ttl) && Date.now() - at > ttl) return null;
-  return { list: d.list, total: d.total || d.list.length, at, stale: false };
+  return { list: d.list, total: d.total || d.list.length, at, grant:d.grant, cachedQuote: !!d.cachedQuote, stale: false };
 }
 
 /* 新鲜窗口：缓存年龄小于一个刷新周期（交易 5min / 其余 30min）时直接复用，跳过网络 */
 function freshData(ctx, cfg) {
-  const raw = storeGet(ctx, 'cache:' + cfg.site + ':' + cfg.days);
+  const raw = storeGet(ctx, cacheKey(cfg));
   const c = parseCache(raw, cadenceMs(new Date()));
-  return c ? { list: sortList(c.list, cfg.sort), total: c.total, at: c.at, stale: false } : null;
+  return c && c.grant && c.grant===storeGet(ctx,grantKey(cfg)) ? { list: sortList(c.list, cfg.sort), total: c.total, at: c.at, cachedQuote: c.cachedQuote, stale: false } : null;
 }
 
 function cachedData(ctx, cfg) {
-  const raw = storeGet(ctx, 'cache:' + cfg.site + ':' + cfg.days);
+  const raw = storeGet(ctx, cacheKey(cfg));
   const c = parseCache(raw, CACHE_TTL);
-  return c ? { list: sortList(c.list, cfg.sort), total: c.total, at: c.at, stale: true } : null;
+  return c && c.grant && c.grant===storeGet(ctx,grantKey(cfg)) ? { list: sortList(c.list, cfg.sort), total: c.total, at: c.at, cachedQuote: c.cachedQuote, stale: true } : null;
 }// ─── 渲染层 ───
 function pad2(n) {
   return n < 10 ? '0' + n : String(n);
@@ -457,12 +399,10 @@ function pctColor(v) {
 }
 
 function tagChips(tags) {
-  const arr = [];
-  if (tags.quality) arr.push(chip('荐', C.gold, C.goldBg));
-  if (tags.strong) arr.push(chip('多', C.red, C.redBg));
-  if (tags.heavy) arr.push(chip('绩', C.purple, C.purpleBg));
-  if (!arr.length) return null;
-  return S(arr, { gap: 2, align: 'center' });
+  return S([
+    tags && tags.highControl && chip('控',C.gold,C.goldBg),
+    tags && tags.heavy && chip('绩',C.purple,C.purpleBg),
+  ], {gap:2,align:'center'});
 }
 
 function fmtCost(v) {
@@ -472,6 +412,7 @@ function fmtCost(v) {
 function fmtChg(it) {
   if (it.chgRatio == null || isNaN(it.chgRatio)) return it.chgType || '—';
   const n = it.chgRatio;
+  if (it.flowShare) return '新进 占流通' + n.toFixed(2) + '%';
   return (it.chgType ? it.chgType + ' ' : '') + (n > 0 ? '+' : '') + n.toFixed(2) + '%';
 }
 
@@ -505,7 +446,7 @@ function nameGroup(it, size, nameSize) {
 function metaNodes(it, size, withNotice, c) {
   const out = [];
   if (it.cost > 0) out.push(col(T('成本 ' + fmtCost(it.cost), { size: size, color: C.dim, mono: true }), c && c.cost, 'start'));
-  if (!isNaN(it.pnl))
+  if (it.pnl != null && !isNaN(it.pnl))
     out.push(col(T('收益 ' + fmtPct(it.pnl), { size: size, weight: 'semibold', color: pctColor(it.pnl) }), c && c.pnl, 'start'));
   const chg = fmtChg(it);
   if (chg !== '—') {
@@ -564,7 +505,7 @@ function stockEntry(it, size, dual) {
 function pctPill(it, size, c) {
   return col(
     S([T(fmtPct(it.pct), { size: size, weight: 'bold', color: '#FFFFFF', mono: true })], {
-      bg: it.pct >= 0 ? C.red : C.green,
+      bg: pctColor(it.pct),
       radius: 4,
       pad: [2, 5, 2, 5],
     }),
@@ -637,6 +578,8 @@ function stockCard(it, three) {
   // 三行卡：主行 / 成本·收益·调仓 / 推荐日期·行业
   const foot = [];
   if (it.notice) foot.push(dateBadge(it, 9, c));
+  if (it.noticePnl!=null) foot.push(T('推荐后 '+fmtPct(it.noticePnl),{size:9,color:pctColor(it.noticePnl)}));
+  if (it.lag) foot.push(chip(it.lag,C.gold,C.goldBg));
   if (it.industry) foot.push(T('· ' + it.industry, { size: 9, color: C.dim, min: 0.7 }));
   return S(
     [main, S(metaNodes(it, 10, true, c), { gap: 8, align: 'center' }), S(foot, { gap: 3, align: 'center' })],
@@ -649,9 +592,7 @@ function legend() {
     S([chip(label, fg, bgc), T(name, { size: sz, color: C.dim })], { gap: 2, align: 'center' });
   return S(
     [
-      item('荐', '极力推荐', C.gold, C.goldBg),
-      SP(10),
-      item('多', '强烈看多', C.red, C.redBg),
+      item('控', '高控', C.gold, C.goldBg),
       SP(10),
       item('绩', '重仓绩优', C.purple, C.purpleBg),
     ],
@@ -661,11 +602,11 @@ function legend() {
 
 function header(list, data, cfg) {
   const n = data.total || list.length;
-  const count = (cfg.days > 0 ? '近' + cfg.days + '天 ' : '') + n + ' 只' + (data.stale ? ' · 缓存' : '');
+  const count = (cfg.days > 0 ? '近' + cfg.days + '天 ' : '') + n + ' 只' + (data.stale ? ' · 缓存' : data.cachedQuote ? ' · 涨幅缓存' : '');
   return S(
     [
       symbol('chart.line.uptrend.xyaxis', 12, C.gold),
-      T('看多标的', { size: 13.5, weight: 'bold', color: C.ink }),
+      T('重仓绩优', { size: 13.5, weight: 'bold', color: C.ink }),
       SP(),
       T(count, { size: 9, color: data.stale ? C.gold : C.sub, min: 0.8 }),
       SP(5),
@@ -698,6 +639,7 @@ function rowGapFor(size, n, rowH, hasLegend) {
 function buildWidget(data, size, cfg) {
   const limit = cfg.max > 0 ? cfg.max : ROWS[size] || ROWS.medium;
   const list = data.list.slice(0, limit);
+  if (!list.length) return widgetRoot([header([],data,cfg), T('当前筛选范围没有标的', {color:C.sub})]);
   const hasLegend = size !== 'small';
   const useCards = size === 'large' && list.length <= 5;
   const dual = (size === 'small' || size === 'medium') && list.length <= 3;
@@ -744,10 +686,9 @@ function buildMessage(title, msg, hint) {
 
 /* 供离线测试脚本调用（Egern 忽略多余导出） */
 export const __internals = {
-  readEnv, headers, toForm, httpJson, buildList, sortList, parseCache, freshData, cachedData,
-  tagsOf, padCode, cutoffDate, dateValue, fmtPrice, fmtPct, fmtCost, fmtChg, pctColor,
-  rowGapFor, tradingNow, cadenceMs, refreshAfter, fetchHoldings, fetchRealtime, loadData,
-  ensureToken, login, adoptLogin, storeGet, storeSet,
+  readEnv, project, sortList, parseCache, freshData, cachedData, cacheKey, padCode,
+  fetchHoldings, fetchRealtime, loadData, buildWidget, session,
+
 };
 
 // ─── 入口 ───
@@ -756,16 +697,20 @@ export default async function (ctx) {
   const size = /small/i.test(family) ? 'small' : /large/i.test(family) ? 'large' : 'medium';
   const cfg = readEnv(ctx);
   try {
+    if (!/^https?:\/\/[^/?#@\\\s]+(?:\/[^?#\\\s]*)?$/i.test(cfg.site)) {
+      return buildMessage('站点地址无效', '请填写网站地址，不要在地址中附带账号、密码或查询参数。');
+    }
     if (!cfg.user || !cfg.pass) {
-      return buildMessage('未配置账号', '请在 Egern 模块设置里填写 网站 / 账号 / 密码。', '默认站点 ' + cfg.site);
+      return buildMessage('未配置账号', '请在 Egern 模块设置里填写 网站 / 账号 / 密码。');
     }
     // 新鲜窗口内（见 freshData）直接用上次成功数据，重复刷新不再打网络
     const fresh = freshData(ctx, cfg);
     const data = fresh || (await loadData(ctx, cfg));
     return buildWidget(data, size, cfg);
   } catch (e) {
-    const cached = cachedData(ctx, cfg);
+    if (denied(e)) invalidate(ctx,cfg);
+    const cached = !denied(e) && cachedData(ctx, cfg);
     if (cached) return buildWidget(cached, size, cfg);
-    return buildMessage('拿不到数据', (e && (e.message || String(e))) || '网络异常', '模块设置：' + cfg.site + ' · 账号 ' + (cfg.user || '未填'));
+    return buildMessage('拿不到数据', e.noCache ? e.message : e.status ? '站点返回 HTTP ' + e.status : '网络异常或数据格式不符', '请检查网站和账号设置');
   }
 }
