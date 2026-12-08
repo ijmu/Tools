@@ -423,7 +423,27 @@ function quote(it,size) {
   return S([T(fmtPct(it.pct),{size,weight:'semibold',color:pctColor(it.pct),mono:true})],{
     bg:positive?C.redBg:negative?dyn('#E2F4EB','#103C30'):C.glass,radius:5,pad:[1,4,1,4]});
 }
+// Three reading anchors for the medium portrait pair: identity, basis, today's quote.
+function mediumCard(it) {
+  const column=(nodes,align)=>S(nodes,{dir:'column',gap:3,align});
+  const name=T(it.name,{size:13,weight:'bold',color:C.ink,min:0.73});
+  const id=column([name,caption(it.code,9,C.sub)],'start');
+  const basis=[];
+  if(it.cost>0) basis.push(caption('成本 '+fmtCost(it.cost),10,C.ink));
+  if(it.pnl!=null) basis.push(caption('成本收益 '+fmtPct(it.pnl),9,pctColor(it.pnl)));
+  const today=column([T(fmtPrice(it.price),{size:14,weight:'bold',mono:true,color:C.ink,min:0.8}),quote(it,10)],'end');
+  const grid=[id,SP()];
+  if(basis.length) grid.push(column(basis,'start'),SP());
+  grid.push(today);
+  const foot=[];
+  if(it.notice) foot.push(caption('推荐 '+it.notice.slice(5),8.5));
+  if(it.chgType || it.chgRatio!=null) foot.push(chip(fmtChg(it),C.purple,C.purpleBg));
+  if(it.noticePnl!=null) foot.push(caption('推荐后 '+fmtPct(it.noticePnl),8.5,pctColor(it.noticePnl)));
+  if(it.tags?.highControl) foot.push(chip('高控',C.gold,C.goldBg));
+  return S([S(grid,{gap:3,align:'center'}),foot.length?S([...foot,SP()],{gap:5,align:'center'}):null],{dir:'column',gap:3,bg:C.glass,radius:12,pad:[4,9,4,9]});
+}
 function itemView(it,size,detail,rich) {
+  if(size==='medium' && detail && rich) return mediumCard(it);
   const small=size==='small', dense=!detail, fs=dense||small?10:13;
   const main=[T(it.name,{size:fs,weight:'bold',color:C.ink,min:0.72})];
   if(!small) main.push(caption(it.code,8.5,C.dim));
