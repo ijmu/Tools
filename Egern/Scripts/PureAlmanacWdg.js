@@ -132,17 +132,24 @@ function buildAllTerms(Y) {
 }
 
 function termsAround(todayMs, Y) {
-  const allTerms = buildAllTerms(Y);
-  for (let i = 0; i < allTerms.length; i++) {
-    const diff = Math.round((allTerms[i].date.getTime() - todayMs) / 86400000);
-    if (diff >= 0) {
-      const currentTerm = diff === 0 ? allTerms[i].name : (i > 0 ? allTerms[i - 1].name : '');
-      const startIdx = diff === 0 ? i + 1 : i;
-      const upcomingTerms = allTerms.slice(startIdx, startIdx + 5).map((t) => `${t.name} ${Math.round((t.date.getTime() - todayMs) / 86400000)}天`);
-      return { currentTerm, upcomingTerms };
+  // Iterate the same three-year sequence; retain only the current term and next five.
+  let previous = '', currentTerm = '', found = false;
+  const upcomingTerms = [];
+  terms: for (let year = Y - 1; year <= Y + 1; year++) for (let i = 1; i <= 24; i++) {
+    const name = Lunar.termNames[i - 1];
+    const diff = Math.round((new Date(year, (i - 1) >> 1, Lunar.getTerm(year, i)) - todayMs) / 86400000);
+    if (!found && diff >= 0) {
+      currentTerm = diff === 0 ? name : previous;
+      found = true;
+      if (diff === 0) continue;
     }
+    if (found) {
+      upcomingTerms.push(`${name} ${diff}天`);
+      if (upcomingTerms.length === 5) break terms;
+    }
+    previous = name;
   }
-  return { currentTerm: '', upcomingTerms: [] };
+  return { currentTerm, upcomingTerms };
 }
 
 function l2sDate(s) {

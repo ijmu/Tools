@@ -7,7 +7,6 @@ const DEFAULT_SITE = 'https://gp.xsian.top';
 const UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const PAGE_SIZE = 200;
-const ROWS = { small: 8, medium: 6, large: 17 };
 
 // ─── 颜色（light / dark 动态色） ───
 const dyn = (light, dark) => ({ light, dark });
@@ -16,7 +15,6 @@ const C = {
   sub: dyn('#5C6E82', '#A6B6CA'),
   dim: dyn('#8496A8', '#7C8FA6'),
   line: dyn('#E2E9F2', '#243347'),
-  panel: dyn('#FFFFFF', '#182338'),
   gold: dyn('#B07808', '#FFD166'),
   goldBg: dyn('#FFF2D2', '#41320E'),
   red: dyn('#D03A3A', '#FF8B72'),
@@ -227,13 +225,14 @@ function flag(v,fallback) {
   return v == null && fallback;
 }
 function project(it,cols,p) {
-  if(!it || !padCode(it.SECURITY_CODE)) return null;
+  const code=it && padCode(it.SECURITY_CODE);
+  if(!code) return null;
   const show=k=>visible(p,cols,k), get=k=>show(k)?it[k]:null;
   const score=num(get('FINANCIAL_SCORE')), change=show('CHANGE_RATIO_VAL')?it.CHANGE_TYPE:null;
   const quality=show('QUALITY_PICK') && flag(it.IS_QUALITY_PICK, num(it.SIGNAL_SCORE)>=4 || (score>=90 && ['增持','新进'].includes(change)));
   const strong=show('QUALITY_PICK') && it.SIGNAL_LEVEL==='强烈看多';
   const heavy=show('QUALITY_PICK') && flag(it.IS_HEAVY_QUALITY,(quality || strong || it.SIGNAL_LEVEL==='看多') && score>=62 && show('CHANGE_RATIO_VAL') && num(it.CHANGE_RATIO_VAL ?? it.HOLD_RATIO_CHANGE)>=1);
-  const code=padCode(it.SECURITY_CODE), price=num(get('CURRENT_PRICE'));
+  const price=num(get('CURRENT_PRICE'));
   const date=String(get('NOTICE_DATE') || '').trim();
   const rest=date.slice(4), year=/^\d{4}/.test(date)?date.slice(0,4):'';
   const end=/[一1]/.test(rest)?'03-31':/[中半2]/.test(rest)?'06-30':/[三3]/.test(rest)?'09-30':/[年4]/.test(rest)?'12-31':'';
@@ -252,16 +251,20 @@ function project(it,cols,p) {
     canQuote:price!=null,held:num(get('HOLD_NUM'))>0,
   };
 }
-async function fetchHoldings(ctx,cfg,p) {
-  const rows=[],headers={Authorization:'Bearer '+p.token};
+async function visitHoldings(ctx,cfg,p,accept) {
+  const headers={Authorization:'Bearer '+p.token};
   for(let page=1;;page++) {
     const path='/api/holdings?page='+page+'&pageSize='+PAGE_SIZE+'&tab=all&search=&timeFilter=latest&sortCol=NOTICE_DATE&sortOrder=desc&filters=%7B%7D&onlyBullish=0&onlyHeavyQuality=1&_t='+Date.now();
     const j=await httpJson(ctx,cfg,path,{headers});
     if (!Array.isArray(j.items)) throw new Error('持仓响应格式不正确');
-    for(const it of j.items){const row=project(it,j.visibleColumns,p); if(row) rows.push(row);}
+    for(const it of j.items) accept(it,j.visibleColumns);
     if(page >= (num(j.totalPages)||1) || !j.items.length) break;
     if(page>=50) throw new Error('持仓分页超出组件上限');
   }
+}
+async function fetchHoldings(ctx,cfg,p) {
+  const rows=[];
+  await visitHoldings(ctx,cfg,p,(it,cols)=>{const r=project(it,cols,p);if(r) rows.push(r);});
   return rows;
 }
 async function fetchRealtime(ctx,cfg,p,codes) {
@@ -313,13 +316,17 @@ async function loadData(ctx,cfg) {
   for(let attempt=0;;attempt++) {
     try {
       grant=bindGrant(ctx,cfg,p);
-      const map=new Map();
-      for(const r of await fetchHoldings(ctx,cfg,p)) {
-        if(cut && r.notice && r.notice<cut) continue;
-        if(!map.has(r.code)) map.set(r.code,r); // 服务端按公告日期倒序
-      }
-      rows=Array.from(map.values());
-      quotes=await fetchRealtime(ctx,cfg,p,rows.filter(x=>x.canQuote).map(x=>x.code)); break;
+      rows=[];
+      const seen=new Set(), codes=[];
+      await visitHoldings(ctx,cfg,p,(it,cols)=>{
+        const code=it && padCode(it.SECURITY_CODE);
+        if(!code || seen.has(code)) return;
+        const r=project(it,cols,p);
+        if(cut && r.notice && r.notice<cut) return;
+        seen.add(code); rows.push(r);
+        if(r.canQuote) codes.push(code);
+      });
+      quotes=await fetchRealtime(ctx,cfg,p,codes); break;
     } catch(e){
       if(e.status!==401 || attempt) throw e;
       storeSet(ctx,'session:'+scope(cfg),''); invalidate(ctx,cfg); p=await session(ctx,cfg);
@@ -327,8 +334,10 @@ async function loadData(ctx,cfg) {
   }
   // 旧版 cache:site:days 无账号且混有看多集合，不直接当成新版结果。
   // 仅在当前账号已得到同一股票、同一正价格时复用短期同日涨幅，且明确标记缓存。
-  const old=parseCache(storeGet(ctx,'cache:'+cfg.site+':'+cfg.days),cadenceMs(new Date()));
-  const prev=new Map(old && new Date(old.at).toDateString()===new Date().toDateString()?old.list.map(r=>[r.code,r]):[]);
+  const needPrevious=rows.some(r=>r.canQuote && r.price>0 && !(num(quotes[r.code]?.price)>0));
+  const old=needPrevious && parseCache(storeGet(ctx,'cache:'+cfg.site+':'+cfg.days),cadenceMs(new Date()));
+  const prev=new Map();
+  if(old && new Date(old.at).toDateString()===new Date().toDateString()) for(const r of old.list) prev.set(r.code,r);
   let cachedQuote=false;
   for(const r of rows) {
     const q=quotes[r.code];
@@ -342,10 +351,13 @@ async function loadData(ctx,cfg) {
     delete r.canQuote; delete r.held;
   }
   const list=sortList(rows,cfg.sort), data={at:Date.now(),total:list.length,list,cachedQuote,grant};
-  storeSet(ctx,cacheKey(cfg),JSON.stringify(data)); return data;
+  // Only omit known row defaults; historical readers treat these fields as absent.
+  storeSet(ctx,cacheKey(cfg),JSON.stringify({...data,sparse:1},(k,v)=>
+    Object.prototype.hasOwnProperty.call(ROW_DEFAULTS,k) && v===ROW_DEFAULTS[k] ? undefined : v)); return data;
 }
 
 // 缓存只在拉取失败时兜底：按站点隔离（换网址不串数据），且超过 3 小时视为过期不用
+const ROW_DEFAULTS = {pct:null,cost:null,pnl:null,open:null,noticePnl:null,chgRatio:null,flowShare:false,chgType:'',industry:'',notice:'',lag:''};
 const CACHE_TTL = 3 * 60 * 60 * 1000;
 
 /* 纯函数：缓存原文 → 数据结构；坏 JSON / 结构不对 / 超过 ttl 一律 null（缓存坏不致崩） */
@@ -357,6 +369,7 @@ function parseCache(raw, ttl) {
   const at = Number(d.at) || 0;
   if (!(at>0) || at>Date.now()) return null;
   if (Number.isFinite(ttl) && Date.now() - at > ttl) return null;
+  if(d.sparse===1) for(const r of d.list) for(const key in ROW_DEFAULTS) if(!(key in r)) r[key]=ROW_DEFAULTS[key];
   return { list: d.list, total: d.total || d.list.length, at, grant:d.grant, cachedQuote: !!d.cachedQuote, stale: false };
 }
 
@@ -396,13 +409,6 @@ function fmtPct(v) {
 function pctColor(v) {
   if (v == null || isNaN(v) || Math.abs(Number(v)) < 0.005) return C.dim;
   return Number(v) > 0 ? C.red : C.green;
-}
-
-function tagChips(tags) {
-  return S([
-    tags && tags.highControl && chip('控',C.gold,C.goldBg),
-    tags && tags.heavy && chip('绩',C.purple,C.purpleBg),
-  ], {gap:2,align:'center'});
 }
 
 function fmtCost(v) {

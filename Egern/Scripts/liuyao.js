@@ -102,9 +102,15 @@ function isMoving(x) { return x === 6 || x === 9; }
 // 变爻取值：老阴 6→少阳 7，老阳 9→少阴 8，其余不变
 function toBian(lines) { return lines.map(function (x) { return x === 6 ? 7 : x === 9 ? 8 : x; }); }
 
+// 六爻合法输入无需切片、映射、拼接；保留公开字典和稀疏输入的旧语义。
+const TRI_KEYS = ["000", "001", "010", "011", "100", "101", "110", "111"];
+function trigramIndex(lines, i) {
+  if (!(i in lines && i+1 in lines && i+2 in lines)) return TRIGRAM_IDX[lines.slice(i,i+3).map(x => isYang(x) ? "1" : "0").join("")];
+  return TRIGRAM_IDX[TRI_KEYS[(isYang(lines[i]) << 2) | (isYang(lines[i+1]) << 1) | isYang(lines[i+2])]];
+}
 function hexNumber(lines) {
-  const lo = TRIGRAM_IDX[lines.slice(0, 3).map(function (x) { return isYang(x) ? "1" : "0"; }).join("")];
-  const up = TRIGRAM_IDX[lines.slice(3, 6).map(function (x) { return isYang(x) ? "1" : "0"; }).join("")];
+  const lo = trigramIndex(lines, 0);
+  const up = trigramIndex(lines, 3);
   return KING[up][lo];
 }
 
@@ -116,8 +122,8 @@ function lineLabel(pos, yang) {
 }
 
 function trigramDesc(lines) {
-  const lo = TRIGRAM_IDX[lines.slice(0, 3).map(function (x) { return isYang(x) ? "1" : "0"; }).join("")];
-  const up = TRIGRAM_IDX[lines.slice(3, 6).map(function (x) { return isYang(x) ? "1" : "0"; }).join("")];
+  const lo = trigramIndex(lines, 0);
+  const up = trigramIndex(lines, 3);
   return "上" + TRIGRAM_NAME[up] + TRIGRAM_NATURE[up] + " 下" + TRIGRAM_NAME[lo] + TRIGRAM_NATURE[lo];
 }
 

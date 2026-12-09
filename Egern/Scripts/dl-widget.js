@@ -8,7 +8,6 @@ const C = {
   ink: dyn('#1C2B1E', '#EAF5EA'),
   sub: dyn('#5F7160', '#9DB69F'),
   dim: dyn('#8A9A8B', '#7C907E'),
-  panel: dyn('#FFFFFF', '#15211A'),
   bg1: dyn('#FFFFFF', '#0E1912'),
   bg2: dyn('#EAF6EC', '#0B1410'),
   green: dyn('#12885A', '#5CD69B'),
@@ -71,7 +70,7 @@ function modeInfo(mode) {
     streak: ['补连胜', C.red, dyn('#FFE7E2', '#33201C')],
     mixed: ['混合刷', C.blue, dyn('#E3EDFC', '#152742')],
   };
-  return map[mode] || map.off;
+  return typeof mode === 'string' && Object.prototype.hasOwnProperty.call(map,mode) ? map[mode] : map.off;
 }
 
 function statCell(label, value, color) {
@@ -80,7 +79,7 @@ function statCell(label, value, color) {
 
 function buildWidget(ctx, size) {
   const jwt = sget(ctx, 'dl_jwt');
-  const jwtAt = parseInt(sget(ctx, 'dl_jwt_at') || '0', 10) || null;
+  const jwtAt = jwt && parseInt(sget(ctx, 'dl_jwt_at') || '0', 10) || null;
   const stat = jget(ctx, 'dl_stat') || {};
   const tot = stat.tot || {};
   const [modeLabel, modeColor, modeBg] = modeInfo(stat.mode);
@@ -109,12 +108,12 @@ function buildWidget(ctx, size) {
       { size: 10, color: C.sub }),
   ]);
 
-  const total = row([
+  const total = size !== 'small' && row([
     T('累计 +' + fmtNum(tot.xp || 0) + ' XP · +' + fmtNum(tot.gems || 0) + ' 宝石 · +' + fmtNum(tot.streak || 0) + ' 天',
       { size: 9.5, color: C.dim }),
   ]);
 
-  const msg = stat.msg ? T(stat.msg, { size: 9.5, color: C.sub, lines: 2 }) : null;
+  const msg = size !== 'small' && stat.msg ? T(stat.msg, { size: 9.5, color: C.sub, lines: 2 }) : null;
   const when = stat.at ? T(ago(stat.at) + '运行', { size: 9, color: C.dim }) : null;
 
   const children = [head, jwtLine, SP(2), body, gain];

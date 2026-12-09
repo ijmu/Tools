@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: 全部有效日逐日单调：闰月在本月之后，锚点两侧均不跳日
+ok 1 - 全部有效日逐日单调：闰月在本月之后，锚点两侧均不跳日
+  ---
+  duration_ms: 51269.986
+  type: 'test'
+  ...
+# Subtest: 2049 后与早期日期固定种子随机对拍、逆映射
+ok 2 - 2049 后与早期日期固定种子随机对拍、逆映射
+  ---
+  duration_ms: 766.831
+  type: 'test'
+  ...
+# Subtest: 日干支跨越负余数时仍是六十日周期
+ok 3 - 日干支跨越负余数时仍是六十日周期
+  ---
+  duration_ms: 42.644
+  type: 'test'
+  ...
+# Subtest: 十二时辰交界 ±1 分钟、子时换日与刷新时间
+ok 4 - 十二时辰交界 ±1 分钟、子时换日与刷新时间
+  ---
+  duration_ms: 34.667
+  type: 'test'
+  ...
+# Subtest: 立春前后从节气年取年干；跨年节气结果不串
+ok 5 - 立春前后从节气年取年干；跨年节气结果不串
+  ---
+  duration_ms: 33.248
+  type: 'test'
+  ...
+# Subtest: 4096 种六爻与旧表一致；交错判辞不串本卦
+ok 6 - 4096 种六爻与旧表一致；交错判辞不串本卦
+  ---
+  duration_ms: 432.031
+  type: 'test'
+  ...
+# Subtest: 三/六位色值均不泄入 SVG URI
+ok 7 - 三/六位色值均不泄入 SVG URI
+  ---
+  duration_ms: 52.182
+  type: 'test'
+  ...
+# Subtest: 新旧宜忌缓存均零额外请求，不持久化可推导来源
+ok 8 - 新旧宜忌缓存均零额外请求，不持久化可推导来源
+  ---
+  duration_ms: 40.041
+  type: 'test'
+  ...
+# Subtest: 各月节交界的月干支与逐节扫描参考对拍
+ok 9 - 各月节交界的月干支与逐节扫描参考对拍
+  ---
+  duration_ms: 1212.591
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 56476.232

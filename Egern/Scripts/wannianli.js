@@ -48,16 +48,19 @@ const Lunar = {
   sTermInfo: [0,21208,42467,63836,85337,107014,128867,150921,173149,195551,218072,240693,263343,285989,308563,331033,353350,375494,397447,419210,440795,462224,483532,504758],
 
   _ydMemo: new Map(),   // 农历年 → 全年天数
-  _termMemo: new Map(), // y*100+n → 节气日
+  _termMemo: null, // 只保留最近一年 24 个节气日，首次有效查询才分配
+  _termYear: null,
 
   // 节气：第 n 个节气（0=小寒…23=冬至）在 y 年的"几号"，经典公式，1901-2100 有效
   termDay(y, n) {
-    const k = y * 100 + n;
-    let v = this._termMemo.get(k);
-    if (v === undefined) {
-      v = new Date((31556925974.7 * (y - 1900) + this.sTermInfo[n] * 60000) + Date.UTC(1900, 0, 6, 2, 5)).getUTCDate();
-      this._termMemo.set(k, v);
+    const valid = Number.isInteger(n) && n >= 0 && n < 24;
+    if (valid) {
+      if (!this._termMemo) this._termMemo = new Uint8Array(24);
+      if (this._termYear !== y) { this._termMemo.fill(0); this._termYear = y; }
+      if (this._termMemo[n]) return this._termMemo[n];
     }
+    const v = new Date(31556925974.7 * (y - 1900) + this.sTermInfo[n] * 60000 + Date.UTC(1900, 0, 6, 2, 5)).getUTCDate();
+    if (valid) this._termMemo[n] = v;
     return v;
   },
   // 节气完整日期：n → [月, 日]
@@ -100,11 +103,10 @@ const Lunar = {
       if (off < t) break;
       off -= t;
       // 闰月排在同序号常规月之后
-      if (leapM > 0 && lmo === leapM && !isLeap) {
+      if (lmo === leapM) {
         const lt = (this.info[ly - 1900] & 0x10000) ? 30 : 29;
         if (off < lt) { isLeap = true; break; }
         off -= lt;
-        isLeap = false; // 修复：过完闰月必须复位，否则闰月之后的常规月全被误标「闰X月」
       }
     }
     const ld = off + 1;
@@ -147,17 +149,24 @@ function getDayGanZhi(y, m, d) {
 }
 // 月干支：以节气定月（立春起寅月 n=2 → mi=1 …大雪 n=22 → mi=11；立春前=丑月 mi=12），五虎遁起月干。
 // yearGan 须传「节气年干」（立春换年），由调用方计算。
+const TIGER_GAN = { "甲": "丙", "己": "丙", "乙": "戊", "庚": "戊", "丙": "庚", "辛": "庚", "丁": "壬", "壬": "壬", "戊": "甲", "癸": "甲" };
+const MONTH_ZHI = "寅卯辰巳午未申酉戌亥子丑";
 function getMonthGanZhi(yearGan, y, m, d) {
-  const tigerMap = { "甲": "丙", "己": "丙", "乙": "戊", "庚": "戊", "丙": "庚", "辛": "庚", "丁": "壬", "壬": "壬", "戊": "甲", "癸": "甲" };
-  const ts = Date.UTC(y, m - 1, d);
+  const ts = Date.UTC(y, m - 1, d), date = new Date(ts);
   let mi = 12;
-  for (let n = 2; n <= 22; n += 2) {
-    const [mm, dd] = Lunar.termMD(y, n);
-    if (ts >= Date.UTC(y, mm - 1, dd)) mi = n / 2;
+  if (y >= 1900 && y <= 2100 && date.getUTCFullYear() === y) {
+    // 每个月只有一个「节」；之前沿用上月，立春前沿用丑月。
+    const month = date.getUTCMonth() + 1;
+    if (month >= 2) mi = date.getUTCDate() >= Lunar.termDay(y, 2 * (month - 1))
+      ? month - 1 : (month === 2 ? 12 : month - 2);
+  } else {
+    for (let n = 2; n <= 22; n += 2) {
+      const [mm, dd] = Lunar.termMD(y, n);
+      if (ts >= Date.UTC(y, mm - 1, dd)) mi = n / 2;
+    }
   }
-  const monthZhi = ["寅","卯","辰","巳","午","未","申","酉","戌","亥","子","丑"];
-  const zhi = monthZhi[mi - 1];
-  const firstIdx = GAN.indexOf(tigerMap[yearGan]);
+  const zhi = MONTH_ZHI[mi - 1];
+  const firstIdx = GAN.indexOf(TIGER_GAN[yearGan]);
   return GAN[(firstIdx + mi - 1) % 10] + zhi;
 }
 // 节气年干：立春前属上一年（用于月干支）
@@ -313,7 +322,7 @@ async function getYiJi(ctx, y, m, d) {
           const val = { yi: hit.suit || "", ji: hit.avoid || "", src: "api" };
           // 写缓存 + 有界键表（兼容旧 {k,t} 形态，只保留 key 字符串）
           try {
-            store.setJSON(key, val);
+            store.setJSON(key, { yi: val.yi, ji: val.ji });
             const raw = store.getJSON ? store.getJSON("yl_keys") : null;
             const arr = (Array.isArray(raw) ? raw : []).map((x) => (x && typeof x === "object" ? x.k : x)).filter((x) => typeof x === "string");
             if (arr.indexOf(key) < 0) arr.push(key);

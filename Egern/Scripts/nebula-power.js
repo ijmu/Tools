@@ -62,8 +62,8 @@ function scoreModel(m, ref, rankBonus) {
 
 /** 由「本次接口返回的模型表」生成评分函数：基准、家族代次全部取自数据本身 */
 function capabilityScorer(list) {
-  const ref = Math.log(1 + Math.max(1, ...list.map((m) => numOr0(m && m.price))));
-  const fams = {};
+  const ref = Math.log(1 + list.reduce((v, m) => Math.max(v, numOr0(m && m.price)), 1));
+  const fams = Object.create(null);
   for (const m of list) {
     const f = familyOf(m && m.display_name);
     (fams[f] = fams[f] || []).push(m);
@@ -329,7 +329,7 @@ function cacheWrite(ctx, c) {
 function usageMap(lbModels, rows) {
   const out = {};
   if (Array.isArray(lbModels) && lbModels.length) {
-    for (const it of lbModels) { const v = Number(it.tokens || it.credit || 0); if (it.model && v > 0) out[it.model] = v; }
+    for (const it of lbModels) { if (!it) continue; const v = Number(it.tokens || it.credit || 0); if (it.model && v > 0) out[it.model] = v; }
     return out;
   }
   for (const it of rows || []) {
@@ -369,7 +369,8 @@ function computeSubsidy(json, now, lb, prevJson) {
   const useUnit = (Array.isArray(lb) && lb.length) ? 'tk' : '⚡';
   const capOf = capabilityScorer(list);   // 评分基准取本次列表自身：新老模型同一标度
   // 新模型：与上一次成功拉取的名单对比（管理员上新即刻标出，无需改脚本、无需重新推送）
-  const prevNames = new Set((((prevJson || {}).data || (prevJson || {}).models) || []).map((x) => x && x.display_name));
+  const prevList = prevJson && (prevJson.data || prevJson.models);
+  const prevNames = new Set((Array.isArray(prevList) ? prevList : []).map(x => x && x.display_name));
   const newNames = prevNames.size ? list.map((m) => m && m.display_name).filter((n) => n && !prevNames.has(n)) : [];
 
   const rows = [];
@@ -391,7 +392,7 @@ function computeSubsidy(json, now, lb, prevJson) {
       isNew: newNames.indexOf(m.display_name) >= 0,
       useRaw,
       useTxt: useRaw > 0 ? (useUnit === 'tk' ? fmtPower(useRaw) + ' tk' : '⚡' + fmtPower(useRaw)) : '',
-      depth: depth(m),
+      depth: depthEff,
       depthEff,
       eff: price,
       cap, pop,
@@ -410,6 +411,14 @@ function computeSubsidy(json, now, lb, prevJson) {
   return { rows, subsidised, activeRows, deepest, best, rate, total: rows.length, siteCount, usedN, useUnit, newNames, newCount: newNames.length };
 }
 
+// Only fields read by pricing, scoring, and the widget enter persistent storage.
+const MODEL_FIELDS = 'id display_name description context_limit price group discount_price discount_start discount_end discount_daily_start discount_daily_end discount_quota discount_used'.split(' ');
+function modelForCache(row) {
+  if (!row || typeof row !== 'object') return null;
+  const result = {};
+  for (const key of MODEL_FIELDS) if (row[key] !== undefined) result[key] = row[key];
+  return result;
+}
 /** 公开补贴数据：实时优先；失败回放上次成功缓存（标「缓存 HH:MM」），冷启动全挂才抛错。
  *  lbP = 平台模型排行榜 Promise（可选，Cookie 模式才有；与模型请求并行，没有就用人气代理） */
 async function loadSubsidy(ctx, now, lbP) {
@@ -437,7 +446,7 @@ async function loadSubsidy(ctx, now, lbP) {
       out.err = '官网模型表为空';
       return out;
     }
-    if (list.length) cacheWrite(ctx, { t: Date.now(), tr: res.via, json });
+    if (Array.isArray(list) && list.length) cacheWrite(ctx, { t: Date.now(), tr: res.via, json: { rmb_rate: json.rmb_rate, data: list.map(modelForCache) } });
     return computeSubsidy(json, now, lb, prev);
   } catch (e) {
     if (memo && memo.json) {

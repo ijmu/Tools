@@ -1,0 +1,3 @@
+// node bench-yiji.mjs <scripts dir> ; same 3,600 pairs and digest for old/new.
+import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';import {performance} from 'node:perf_hooks';import path from 'node:path';
+const dir=process.argv[2]||'.';const file=path.join(dir,'almanac-holiday.js');const src=readFileSync(file,'utf8')+'\nexport {dayYiJi,GANZHI};';const {dayYiJi,GANZHI}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));let h=createHash('sha256');let start=performance.now();for(const day of GANZHI)for(const month of GANZHI)h.update(JSON.stringify(dayYiJi(day,month))+'\n');console.log(((performance.now()-start)).toFixed(2),h.digest('hex'));

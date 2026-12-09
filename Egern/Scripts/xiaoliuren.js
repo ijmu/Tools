@@ -91,11 +91,24 @@ const yearDays = (y) => {
   return sum + leapDays(y);
 };
 
+// 从 LUNAR_INFO 派生的 8 年锚点（1900, 1908, …, 2100），不建立逐日/逐年缓存。
+const YEAR8 = [0, 2923, 5846, 8770, 11693, 14617, 17541, 20465, 23388, 26312, 29235, 32158, 35082, 37976, 40899, 43823, 46746, 49670, 52594, 55518, 58441, 61364, 64288, 67211, 70134, 73058];
+
 function solarToLunar(y, m, d) {
   let offset = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1900, 0, 31)) / 86400000);
   if (offset < 0) offset = 0;   // 早于农历表起点（1900-01-31）时按起点钳制，避免负日号
-  let ly = 1900;
-  for (; ly < 2101 && offset >= yearDays(ly); ly++) offset -= yearDays(ly);
+  let lo = 0, hi = YEAR8.length;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (YEAR8[mid] <= offset) lo = mid; else hi = mid;
+  }
+  offset -= YEAR8[lo];
+  let ly = 1900 + lo * 8;
+  while (ly <= 2100) {
+    const n = yearDays(ly);
+    if (!(offset >= n)) break;
+    offset -= n; ly++;
+  }
   const leap = leapMonth(ly);
   let lm = 1;
   for (; lm <= 12; lm++) {
@@ -274,7 +287,7 @@ export default async function (ctx) {
       backgroundColor: tint(p, '2E'), borderWidth: 1, borderColor: tint(p, '66'),
     });
   };
-  const stepsRow = ROW([SP(),
+  const stepsRow = isLarge && ROW([SP(),
     stepCell('月宫', month, false),
     T('›', 'caption1', TXT.tertiary, 'regular'),
     stepCell('日宫', day, false),
@@ -303,7 +316,7 @@ export default async function (ctx) {
     ? COL([CENTER(heroName), ...heroSub.map((n) => CENTER(n))], { gap: 2 })
     : ROW([SP(), heroName, COL(heroSub, { alignItems: 'start', gap: 0 }), SP()], { gap: 7 });
 
-  const shortPill = CENTER(glass(
+  const shortPill = !isLarge && CENTER(glass(
     [T(hour.short, 'footnote', TXT.secondary, 'medium', { maxLines: isSmall ? 2 : 1, minScale: 0.72 })],
     { alignItems: 'center', padding: isSmall ? [4, 11] : [6, 15], gap: 0, borderRadius: 999 }));
 
