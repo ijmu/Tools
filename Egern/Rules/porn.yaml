@@ -44,11 +44,23 @@ domain_suffix_set:
   - njav.tv
   - onejav.com
   - supjav.com
-  # Live and illustrated content
+  # Live sites
   - chaturbate.com
   - stripchat.com
+  # Adult animation
   - hanime.tv
+  - hanime1.me
+  - hentaidude.com
+  - hentaigasm.com
+  - hentaimama.io
+  - hentaistream.com
+  # Adult manga and doujinshi
   - nhentai.net
+  - fakku.net
+  - hentai2read.com
+  - hentaifox.com
+  - hitomi.la
+  - tsumino.com
   # Site-specific media domains; no shared cloud/CDN suffixes
   - phncdn.com
   - sb-cd.com
