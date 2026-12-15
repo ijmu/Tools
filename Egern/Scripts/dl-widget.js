@@ -1,5 +1,5 @@
 /* duolingo-widget.js — Egern generic 小组件
- * 展示：token 状态 / 模式 / 现值（XP·宝石·连胜）/ 本次 cron 收益 / 累计收益。
+ * 展示：同步状态 / 模式 / 现值（XP·宝石·连胜）/ 本次 cron 收益 / 累计收益。
  * 只读展示，数据由 duolingo-farm.js（cron）写入 storage，键与注释对齐。
  */
 
@@ -41,11 +41,9 @@ function bg() {
 }
 
 const jget = (ctx, k) => { try { const v = ctx.storage.get(k); return v ? JSON.parse(v) : null; } catch { return null; } };
-const sget = (ctx, k) => { try { return ctx.storage.get(k) || ''; } catch { return ''; } };
-
-function fmtNum(n) { return typeof n === 'number' ? n.toLocaleString('en-US') : '—'; }
+function fmtNum(n) { return Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('en-US') : '—'; }
 function ago(ts) {
-  if (!ts) return '';
+  if (!Number.isSafeInteger(ts) || ts <= 0 || ts > Date.now()) return '';
   const m = Math.round((Date.now() - ts) / 60000);
   if (m < 1) return '刚刚';
   if (m < 60) return m + ' 分钟前';
@@ -78,8 +76,6 @@ function statCell(label, value, color) {
 }
 
 function buildWidget(ctx, size) {
-  const jwt = sget(ctx, 'dl_jwt');
-  const jwtAt = jwt && parseInt(sget(ctx, 'dl_jwt_at') || '0', 10) || null;
   const stat = jget(ctx, 'dl_stat') || {};
   const tot = stat.tot || {};
   const [modeLabel, modeColor, modeBg] = modeInfo(stat.mode);
@@ -90,21 +86,30 @@ function buildWidget(ctx, size) {
     chip(modeLabel, modeColor, modeBg),
   ], 6);
 
-  let jwtLine;
-  if (jwt) jwtLine = chip('Token 就绪' + (jwtAt ? ' · ' + ago(jwtAt) : ''), C.green, C.greenBg);
-  else if (stat.msg && /登录/.test(stat.msg)) jwtLine = chip(stat.msg, C.red, dyn('#FFE7E2', '#33201C'));
-  else jwtLine = chip('等定时任务登录（填好 DL_USER/DL_PASS 即可）', C.gold, dyn('#FFF4D6', '#33280C'));
+  const off = modeLabel === '已停用';
+  const age = ago(stat.at);
+  const error = typeof stat.msg === 'string' ? stat.msg : '';
+  const warning = /HTTP 401/.test(error) ? '登录失效 HTTP 401' :
+    /^登录失败 \d{1,5}$/.test(error) ? error :
+    /登录|JWT/.test(error) ? '检查 DL_USER/DL_PASS 或 JWT' :
+    !stat.at && stat.mode ? '检查 DL_USER/DL_PASS' :
+    /失败|异常|中断|未同步/.test(error) ? '统计未同步' : '';
+  const stale = !age || Date.now() - stat.at > 15 * 60000;
+  const label = !stat.mode ? '等待首次运行' : off ? '定时任务已关闭' : warning ||
+    (stale ? '数据待更新' : '已更新') + (age ? ' · ' + age : '');
+  const badge = warning && !off ? chip(label,C.red,dyn('#FFE7E2','#33201C')) :
+    off || stale ? chip(label,C.dim,C.bg2) : chip(label,C.green,C.greenBg);
 
   const body = row([
     statCell('总 XP', fmtNum(stat.xp), C.green),
     statCell('宝石', fmtNum(stat.gems), C.gold),
-    statCell('连胜', stat.streak != null ? stat.streak + ' 天' : '—', C.red),
+    statCell('连胜', fmtNum(stat.streak) !== '—' ? stat.streak + ' 天' : '—', C.red),
   ], 14);
 
   const gain = row([
-    T('本次 ' + (stat.gained ? '+' + fmtNum(stat.gained) : '0') + ' XP' +
-      (stat.gemsGained ? ' · +' + fmtNum(stat.gemsGained) + ' 宝石' : '') +
-      (stat.streakSaved ? ' · +' + stat.streakSaved + ' 天' : ''),
+    T('本次 ' + (Number.isSafeInteger(stat.gained) && stat.gained > 0 ? '+' + fmtNum(stat.gained) : '0') + ' XP' +
+      (Number.isSafeInteger(stat.gemsGained) && stat.gemsGained > 0 ? ' · +' + fmtNum(stat.gemsGained) + ' 宝石' : '') +
+      (Number.isSafeInteger(stat.streakSaved) && stat.streakSaved > 0 ? ' · +' + stat.streakSaved + ' 天' : ''),
       { size: 10, color: C.sub }),
   ]);
 
@@ -113,24 +118,16 @@ function buildWidget(ctx, size) {
       { size: 9.5, color: C.dim }),
   ]);
 
-  const msg = size !== 'small' && stat.msg ? T(stat.msg, { size: 9.5, color: C.sub, lines: 2 }) : null;
-  const when = stat.at ? T(ago(stat.at) + '运行', { size: 9, color: C.dim }) : null;
-
-  const children = [head, jwtLine, SP(2), body, gain];
-  if (size !== 'small') {
-    children.push(total, SP(1));
-    if (msg) children.push(msg);
-    else if (when) children.push(when);
-  } else if (when) {
-    children.push(when);
-  }
+  const children = [head, badge];
+  if (!off && !warning) children.push(SP(2), body, gain);
+  if (total && stat.tot && (!warning || off)) children.push(total);
 
   return {
     type: 'widget',
     padding: [10, 14, 8, 14],
     gap: 4,
     backgroundGradient: bg(),
-    refreshAfter: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    refreshAfter: new Date(Date.now() + (off ? 15 : 5) * 60 * 1000).toISOString(),
     children: children.filter(Boolean),
   };
 }

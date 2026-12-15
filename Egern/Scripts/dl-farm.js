@@ -3,19 +3,14 @@
  *   XP 刷取（故事 API 499 XP，429/失败回落 UNIT_TEST 110 XP）
  *   宝石刷取（SKILL_COMPLETION* 奖励重复领取）
  *   连胜补齐（GLOBAL_PRACTICE 会话按历史日期回填）
- * JWT 三来源：模块设置 DL_JWT > 捕获脚本（duolingo-capture.js 抓请求头）> 无 token 直接退出。
- *
- * 【storage 键】
- *   dl_jwt / dl_jwt_at / dl_jwt_src      token 与来源
- *   dl_stat                              JSON：{ mode, gained, xpToday, gems, streak, at, msg }
- *   dl_tot_xp / dl_tot_gems / dl_tot_streak  累计收益
- *
+ * 状态与累计统一存放在 dl_stat；历史按最近一个账号统计。
+ * 登录优先级：手动设置、旧缓存、账号登录。
  * 【环境变量（模块 env_schema）】
  *   DL_MODE  xp|gems|streak|mixed|off（默认 off，不刷任何东西）
  *   DL_XP_PER_RUN     每次 cron 触发最多刷几轮 XP（默认 1）
  *   DL_STREAK_PER_RUN 每次触发最多补几天连胜（默认 1）
  *   DL_DELAY_MS       两次 API 调用之间的间隔毫秒（默认 800，别调太小）
- *   DL_JWT            手动粘贴的 Bearer JWT（留空则依赖捕获脚本）
+ *   DL_JWT            手动粘贴的 Bearer JWT（留空优先使用旧缓存）
  */
 
 const CH = ['assist','characterIntro','characterMatch','characterPuzzle','characterSelect','characterTrace','characterWrite','completeReverseTranslation','definition','dialogue','extendedMatch','extendedListenMatch','form','freeResponse','gapFill','judge','listen','listenComplete','listenMatch','match','name','listenComprehension','listenIsolation','listenSpeak','listenTap','orderTapComplete','partialListen','partialReverseTranslate','patternTapComplete','radioBinary','radioImageSelect','radioListenMatch','radioListenRecognize','radioSelect','readComprehension','reverseAssist','sameDifferent','select','selectPronunciation','selectTranscription','svgPuzzle','syllableTap','syllableListenTap','speak','tapCloze','tapClozeTable','tapComplete','tapCompleteTable','tapDescribe','translate','transliterate','transliterationAssist','typeCloze','typeClozeTable','typeComplete','typeCompleteTable','writeComprehension'];
@@ -42,7 +37,7 @@ function readEnv(ctx) {
     const n = parseInt(pick(k, String(d)), 10);
     return Number.isFinite(n) && n >= 0 ? n : d;
   };
-  const mode = (pick('DL_MODE', 'xp') || 'xp').toLowerCase();
+  const mode = pick('DL_MODE', 'off').toLowerCase();
   return {
     mode: ['xp', 'gems', 'streak', 'mixed', 'off'].includes(mode) ? mode : 'off',
     xpPerRun: Math.min(num('DL_XP_PER_RUN', 1), 10),
@@ -98,7 +93,8 @@ async function api(ctx, jwt, method, url, body) {
 async function getUser(ctx, jwt, sub) {
   const url = `https://www.duolingo.com/2017-06-30/users/${sub}?fields=id,username,fromLanguage,learningLanguage,streak,totalXp,gems,streakData,timezone`;
   const r = await api(ctx, jwt, 'GET', url);
-  if (r.status !== 200) throw new Error('用户信息获取失败 HTTP ' + r.status + (r.status === 401 ? '（token 失效，重新打开多邻国触发捕获）' : ''));
+  if (r.status !== 200) throw new Error('用户信息获取失败 HTTP ' + r.status + (r.status === 401 ? '（token 失效，检查登录设置及旧缓存）' : ''));
+  if (!r.json || typeof r.json !== 'object' || Array.isArray(r.json)) throw new Error('用户信息为空');
   return r.json;
 }
 
@@ -225,9 +221,23 @@ async function farmStreak(ctx, jwt, sub, user, days) {
 }
 
 // ── 入口 ──────────────────────────────────────────────────────────
+const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+function totals(old, id, run, username) {
+  const legacy = old?.account == null && typeof username === 'string' && username && old?.username === username;
+  const prev = (legacy || old?.account === id) ? old.tot : null;
+  const add = (a,b) => Math.min(Number.MAX_SAFE_INTEGER, count(a) + count(b));
+  return { xp: add(prev?.xp, run.gained), gems: add(prev?.gems, run.gemsGained),
+    streak: add(prev?.streak, run.streakSaved) };
+}
+function status(ctx, mode, msg) {
+  const old = jget(ctx, 'dl_stat');
+  if (mode === 'off' && old?.mode === 'off' && old.msg === msg) return;
+  jset(ctx, 'dl_stat', { mode, msg, at: Date.now(), account: old?.account, username: old?.username, tot: old?.tot });
+}
+
 export default async function (ctx) {
   const cfg = readEnv(ctx);
-  if (cfg.mode === 'off') { jset(ctx, 'dl_stat', { mode: 'off', msg: '已停用', at: Date.now() }); return; }
+  if (cfg.mode === 'off') { status(ctx, 'off', '已停用'); return; }
 
   let jwt = cfg.jwtManual;
   let src = 'manual';
@@ -243,25 +253,24 @@ export default async function (ctx) {
         jwt = tk; src = 'login';
         ctx.storage.set('dl_jwt', tk); ctx.storage.set('dl_jwt_at', String(Date.now()));
       } else {
-        jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '账密登录失败 HTTP ' + r.status + '：检查 DL_USER/DL_PASS', at: Date.now() });
+        status(ctx, cfg.mode, '账密登录失败 HTTP ' + r.status + '：检查 DL_USER/DL_PASS');
         return;
       }
     } catch (e) {
-      jset(ctx, 'dl_stat', { mode: cfg.mode, msg: '账密登录异常：' + String(e.message || e).slice(0, 80), at: Date.now() });
+      status(ctx, cfg.mode, '登录请求异常');
       return;
     }
   }
-  if (!jwt) { jset(ctx, 'dl_stat', { mode: cfg.mode, msg: !cfg.user || !cfg.pass ? '未登录：在模块设置填 DL_USER 和 DL_PASS' : '登录未返回 token：核对账号密码', at: Date.now() }); return; }
+  if (!jwt) { status(ctx, cfg.mode, !cfg.user || !cfg.pass ? '未登录：在模块设置填 DL_USER 和 DL_PASS' : '登录未返回 token：核对账号密码'); return; }
 
   const payload = jwtPayload(jwt);
-  if (!payload || !payload.sub) { jset(ctx, 'dl_stat', { mode: cfg.mode, msg: 'JWT 解析失败，检查 token', at: Date.now() }); return; }
+  if (!payload || !payload.sub) { status(ctx, cfg.mode, 'JWT 解析失败，检查 token'); return; }
   const sub = payload.sub;
 
-  let stat = jget(ctx, 'dl_stat') || {};
   let user;
   try { user = await getUser(ctx, jwt, sub); }
   catch (e) {
-    jset(ctx, 'dl_stat', { mode: cfg.mode, msg: String(e.message || e), at: Date.now() });
+    status(ctx, cfg.mode, /HTTP 401\b/.test(e.message) ? '登录失效 HTTP 401' : '用户信息读取失败');
     return;
   }
 
@@ -305,34 +314,19 @@ export default async function (ctx) {
       run.gained += 0;
     }
   } catch (e) {
-    run.msg = String(e.message || e).slice(0, 120);
+    run.msg = '任务中断';
   }
 
   // 汇总入库
   const fin = await api(ctx, jwt, 'GET', `https://www.duolingo.com/2017-06-30/users/${sub}?fields=streak,totalXp,gems`).catch(() => ({ status: 0, json: null }));
-  const me = fin.status === 200 ? fin.json : {};
-  const xpNow = run.gained;
-  const tot = {
-    xp: (jget(ctx, 'dl_tot_xp') || 0) + xpNow,
-    gems: (jget(ctx, 'dl_tot_gems') || 0) + (run.gemsGained || 0),
-    streak: (jget(ctx, 'dl_tot_streak') || 0) + (run.streakSaved || 0),
-  };
-
-  run.msg = run.msg || '';
-  if (xpNow > 0) run.msg = (run.msg ? run.msg + ' · ' : '') + '+' + xpNow + ' XP';
-  if (run.gemsGained > 0) run.msg = (run.msg ? run.msg + ' · ' : '') + '+' + run.gemsGained + ' 宝石';
-  if (run.streakSaved > 0) run.msg = (run.msg ? run.msg + ' · ' : '') + '+' + run.streakSaved + ' 天连胜';
-
+  const me = fin.status === 200 && fin.json || {};
+  const account = String(sub);
+  const tot = totals(jget(ctx, 'dl_stat'), account, run, user.username);
   jset(ctx, 'dl_stat', {
-    mode: cfg.mode,
-    gained: xpNow,
-    gemsGained: run.gemsGained || 0,
-    streakSaved: run.streakSaved || 0,
-    xp: typeof me.totalXp === 'number' ? me.totalXp : null,
-    gems: typeof me.gems === 'number' ? me.gems : (jget(ctx, 'dl_gems_now') || null),
-    streak: typeof me.streak === 'number' ? me.streak : null,
-    username: user.username || '',
-    tot,
+    mode: cfg.mode, account, tot,
+    msg: run.msg || (Number.isFinite(me.totalXp) ? '' : '统计未同步'),
+    gained: count(run.gained), gemsGained: count(run.gemsGained), streakSaved: count(run.streakSaved),
+    xp: me.totalXp ?? null, gems: me.gems ?? run.gems ?? null, streak: me.streak ?? null,
     at: Date.now(),
   });
 }
