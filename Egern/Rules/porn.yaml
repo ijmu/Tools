@@ -1,0 +1,52 @@
+# Egern external rule set | Adult sites | 2026-12-15
+# Source: https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/category-porn.list
+# Curated subset; 91porn.com added separately. Policy is set by the importing configuration.
+domain_suffix_set:
+  # Requested sites
+  - 91porn.com
+  - pornhub.com
+  - pornhubpremium.com
+  - missav.com
+  - missav.ai
+  - missav.ws
+  - jable.tv
+  # Other video sites
+  - beeg.com
+  - eporner.com
+  - hclips.com
+  - hqporner.com
+  - porndig.com
+  - porntrex.com
+  - redtube.com
+  - spankbang.com
+  - thisav.com
+  - thumbzilla.com
+  - tnaflix.com
+  - tube8.com
+  - xhamster.com
+  - xhamster.xxx
+  - xnxx.com
+  - xvideos.com
+  - youjizz.com
+  - youporn.com
+  # JAV sites and indexes
+  - javbus.com
+  - javdb.com
+  - javlibrary.com
+  - javmost.com
+  - javtiful.com
+  - njav.tv
+  - onejav.com
+  - supjav.com
+  # Live and illustrated content
+  - chaturbate.com
+  - stripchat.com
+  - hanime.tv
+  - nhentai.net
+  # Site-specific media domains; no shared cloud/CDN suffixes
+  - phncdn.com
+  - sb-cd.com
+  - xhcdn.com
+  - xnxx-cdn.com
+  - xvideos-cdn.com
+  - ypncdn.com
