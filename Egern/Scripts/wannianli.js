@@ -1,4 +1,4 @@
-/** 节日倒数与宜忌 · Egern */
+/** 岁时 · Egern */
 /*__LUNAR_START__*/
 const GAN = "甲乙丙丁戊己庚辛壬癸";
 const ZHI = "子丑寅卯辰巳午未申酉戌亥";
@@ -330,7 +330,7 @@ async function getYiJi(ctx, y, m, d) {
   return null;
 }
 
-// 节日倒数与宜忌 · 整幅背景沿用小六壬配色
+// 岁时 · 整幅背景沿用小六壬配色
 function bg() {
   return {
     type: 'linear',
@@ -409,8 +409,8 @@ export default async function(ctx) {
   const root={type:'widget',size:family,refreshAfter:ra.toISOString(),backgroundGradient:bg()};
   if(small) return {...root,padding:10,children:spread([countdown[0],section(0),section(1)])};
   const title=stack('row',[
-    {type:'image',src:'sf-symbol:calendar',width:15,height:15,color:gold},
-    text('节日倒数与宜忌',15,'bold'),space(),
+    {type:'image',src:'sf-symbol:sunrise.fill',width:19,height:16,color:gold},
+    text('岁时',15,'bold'),space(),
     text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,11,'regular',muted)
   ],{gap:5,alignItems:'center'});
   const left=stack('column',spread(countdown),{width:large?106:96});
