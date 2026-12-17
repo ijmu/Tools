@@ -1,11 +1,12 @@
-name: 节日倒数与宜忌
-description: 最近节日与节气倒数，金色标出最近一项。今日宜忌按完整事项分行，支持浅色及深色模式。宜忌优先读取当日缓存，网络不可用时按建除十二神推算。
+name: 岁时
+description: 节日节气倒数 · 今日宜忌。金色标出最近的节日，宜忌按事项分行。优先读取当日缓存，离线时按建除十二神推算。
 author: 'ijmu · 基于 Aswoth/Keek 重构'
+icon: https://cdn.jsdelivr.net/gh/ijmu/Tools@8efbd4385805f00d7730c7530efe479f33a665b1/Egern/Icons/Suishi.png
 scriptings:
   - generic:
-      name: 节日倒数与宜忌
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@7d82eaded14f6524b6dcb305b7c240ba013d3b91/Egern/Scripts/wannianli.js
+      name: 岁时
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@3385077820d9020a0edffbce143fc589a0be40ef/Egern/Scripts/wannianli.js
       timeout: 20
 widgets:
-  - name: 节日倒数与宜忌
-    script_name: 节日倒数与宜忌
+  - name: 岁时
+    script_name: 岁时
