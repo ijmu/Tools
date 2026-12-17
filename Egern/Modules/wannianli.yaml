@@ -1,10 +1,11 @@
-name: 📅 万年历小组件（优化版 v2）
+name: 节日倒数与宜忌
+description: 最近节日与节气倒数，金色标出最近一项。今日宜忌按完整事项分行，支持浅色及深色模式。宜忌优先读取当日缓存，网络不可用时按建除十二神推算。
+author: 'ijmu · 基于 Aswoth/Keek 重构'
 scriptings:
-- generic:
-    name: wannianli
-    script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@2b206fe7d18bd8f02a9429719c149daaffd0c739/Egern/Scripts/wannianli.js
+  - generic:
+      name: 节日倒数与宜忌
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@13b5c351518b03165725461f76633eea0bb34357/Egern/Scripts/wannianli.js
+      timeout: 20
 widgets:
-- name: wannianli
-  script_name: wannianli
-author: 'ijmu · 基于 Aswoth/Keek 重构优化'
-description: 顶部日期+农历+四柱干支（含时辰）｜左倒计时（法定/传统/节气/洋节，按日去重）｜右宜忌。改进：农历/干支/节气全本地计算离线可用，节气采用 1901-2100 通用公式，修正原版日干支基准与闰月换算错误，宜忌 API + 本地缓存 + 建除十二神三级兜底，支持 small/medium/large 三档尺寸。
+  - name: 节日倒数与宜忌
+    script_name: 节日倒数与宜忌
