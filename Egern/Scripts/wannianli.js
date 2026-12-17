@@ -330,11 +330,17 @@ async function getYiJi(ctx, y, m, d) {
   return null;
 }
 
-// 节日倒数与宜忌：单卡，系统浅色/深色自适应。
-const ink = {light:'#1C1C1E',dark:'#F5F5F7'};
-const muted = {light:'#64646B',dark:'#B7B7BF'};
-const gold = {light:'#976100',dark:'#F3C56C'};
-const line = {light:'#E2E2E6',dark:'#39393C'};
+// 节日倒数与宜忌 · 整幅背景沿用小六壬配色
+function bg() {
+  return {
+    type: 'linear',
+    colors: [{ light: '#FFF1F0', dark: '#2A0E10' }, { light: '#F4F0FF', dark: '#140F26' }, { light: '#EEF6FF', dark: '#07121F' }],
+    stops: [0, 0.55, 1], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 },
+  };
+}
+const ink={light:'#16161A',dark:'#FFFFFF'};
+const muted={light:'#4A4A50',dark:'#B6B6BC'};
+const gold={light:'#A45A00',dark:'#FFD478'};
 const text = (text,size,weight='regular',textColor=ink) => ({type:'text',text,font:{size,weight},textColor,maxLines:1,minScale:0.88});
 const stack = (direction,children,props={}) => ({type:'stack',direction,children,...props});
 const space = () => ({type:'spacer'});
@@ -369,13 +375,13 @@ export default async function(ctx) {
     const [yi,ji]=JIANCHU_YIJI[getJianChu(y,m,d,gz)];
     data={yi,ji};
   }
-  const body=small?11.5:large?15:13, head=large?13:11;
+  const body=small?11.5:large?15:13;
   const countdown=events.map(([name,,,days],i)=>{
     const color=i?ink:gold;
-    const size=large?15:13;
+    const size=large?15:small?13:i?12.5:17;
     return stack('row',[
-      text(name,size,i?'regular':'semibold',color),space(),
-      text(days?String(days):'今天',size,'semibold',color),
+      text(name,size,i?'regular':'bold',color),space(),
+      text(days?String(days):'今天',size,i?'semibold':'bold',i?{light:'#315D8A',dark:'#AAC9FF'}:gold),
       ...(days?[{type:'spacer',length:2},text('天',size-2,'medium',i?muted:gold)]:[]),
     ]);
   });
@@ -388,45 +394,32 @@ export default async function(ctx) {
     if(a<=0 && b<=0) break;
     caps[a>b || (a===b && caps[0]<=caps[1])?0:1]++;
   }
-  const chipWidth=small?17:large?24:20, gap=small?5:7;
+  const chipWidth=small?18:large?28:24, gap=small?5:8;
   function section(i) {
     const lines=groups[i].slice(0,caps[i]);
     if(groups[i].length>lines.length) lines[lines.length-1]+='…';
-    const color=i?{light:'#B6262A',dark:'#FF8585'}:{light:'#22713E',dark:'#7FDA99'};
-    const backgroundColor=i?{light:'#FDEBED',dark:'#42272B'}:{light:'#E5F4EB',dark:'#203B2D'};
+    const color=i?{light:'#C8202A',dark:'#FF7979'}:{light:'#167246',dark:'#6BDB99'};
+    const backgroundColor=i?{light:'#C8202A14',dark:'#FF6B6B20'}:{light:'#1E8E5A14',dark:'#3FD98A20'};
     const chip=stack('row',[space(),text(i?'忌':'宜',body,'semibold',color),space()],
-      {backgroundColor,borderRadius:5,width:chipWidth,height:chipWidth});
-    if(family==='systemMedium') {
-      const rows=lines.map(s=>stack('row',[text(s,body,'medium'),space()]));
-      return stack('row',[chip,stack('column',rows,{flex:1,gap:2})],{gap,alignItems:'center'});
-    }
-    const content=stack('column',lines.map(s=>text(s,body,'medium')),
-      {flex:1,alignItems:'start',gap:small?0:large?4:2});
-    return stack('row',[chip,content],{gap,alignItems:'start'});
+      {backgroundColor,borderRadius:chipWidth/2,width:chipWidth,height:chipWidth,
+       borderWidth:0.6,borderColor:i?{light:'#C8202A44',dark:'#FF6B6B55'}:{light:'#1E8E5A44',dark:'#3FD98A55'}});
+    const rows=lines.map(s=>stack('row',[text(s,body,'medium'),space()]));
+    return stack('row',[chip,stack('column',rows,{flex:1,gap:small?0:large?4:2})],{gap,alignItems:'center'});
   }
-  const rule=stack('row',[{type:'spacer',length:gap+chipWidth},
-    stack('row',[space()],{height:1,flex:1,backgroundColor:line})]);
-  const details=[section(0),rule,section(1)];
-  const heading=stack('row',[text('今日宜忌',head,'semibold',muted),space(),
-    text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,head-0.5,'regular',muted)]);
-  if(family==='systemMedium') {
-    // 标题间距独立于正文的弹性空间，长短宜忌都不挤标题。
-    const card=(flex,title,items)=>stack('column',[
-      title,{type:'spacer',length:10},stack('column',items,{flex:1})
-    ],{flex,padding:[11,9,10,9],borderRadius:15,borderWidth:0.5,
-       borderColor:line,backgroundColor:{light:'#FFFFFF',dark:'#1C1C1E'}});
-    const festivals=card(36,stack('row',[text('节日倒数',head,'semibold',muted),space()]),spread(countdown));
-    const daily=card(64,heading,[space(),details[0],{type:'spacer',flex:2},details[2],space()]);
-    return {type:'widget',size:family,padding:5,refreshAfter:ra.toISOString(),
-      backgroundColor:{light:'#F2F2F7',dark:'#000000'},
-      children:[stack('row',[festivals,daily],{gap:7,flex:1,alignItems:'start'})]};
-  }
-  const left=stack('column',spread([stack('row',[text('节日倒数',head,'semibold',muted),space()]),...countdown]),{flex:35});
-  const divider=stack('column',[space()],{width:1,backgroundColor:line});
-  const right=stack('column',spread([heading,...details]),{flex:65});
-  return {type:'widget',size:family,padding:small?10:large?16:[10,13,10,13],
-    backgroundColor:{light:'#FFFFFF',dark:'#1C1C1E'},refreshAfter:ra.toISOString(),
-    children:small?spread([...countdown,...details]):[stack('row',[left,divider,right],{gap:10,flex:1,alignItems:'start'})]};
+  const root={type:'widget',size:family,refreshAfter:ra.toISOString(),backgroundGradient:bg()};
+  if(small) return {...root,padding:10,children:spread([countdown[0],section(0),section(1)])};
+  const title=stack('row',[
+    {type:'image',src:'sf-symbol:calendar',width:15,height:15,color:gold},
+    text('节日倒数与宜忌',15,'bold'),space(),
+    text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,11,'regular',muted)
+  ],{gap:5,alignItems:'center'});
+  const left=stack('column',spread(countdown),{width:large?106:96});
+  const right=stack('column',[
+    {type:'spacer',flex:1},section(0),{type:'spacer',length:7},
+    {type:'spacer',flex:2},section(1),{type:'spacer',flex:1}
+  ],{flex:1});
+  const bodyRow=stack('row',[left,right],{flex:1,gap:large?20:17,alignItems:'center'});
+  return {...root,padding:large?16:[12,14,12,14],gap:large?16:10,children:[title,bodyRow]};
 }
 
 // 供测试的纯函数命名导出（Egern 只使用 default 导出）
