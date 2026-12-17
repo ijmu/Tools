@@ -4,7 +4,7 @@ author: 'ijmu · 基于 Aswoth/Keek 重构'
 scriptings:
   - generic:
       name: 节日倒数与宜忌
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@4db31a66ff979d1dd2cb51dc516cb6bf35e88c0f/Egern/Scripts/wannianli.js
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@7d82eaded14f6524b6dcb305b7c240ba013d3b91/Egern/Scripts/wannianli.js
       timeout: 20
 widgets:
   - name: 节日倒数与宜忌
