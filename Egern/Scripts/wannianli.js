@@ -346,21 +346,25 @@ const stack = (direction,children,props={}) => ({type:'stack',direction,children
 const space = () => ({type:'spacer'});
 const spread = rows => rows.flatMap((r,i)=>i?[space(),r]:[r]);
 
-// 按完整事项排版。半角间隔比汉字窄，末行过短则从上一行移一个词。
+// 先按完整词组换行，再加顿号，标点只出现在两个事项之间。
 function wrapItems(raw, fallback, width) {
-  const words = String(raw||'').split(/[.\s·、，,。；;]+/).filter(Boolean).slice(0,8);
+  const words=String(raw||'').split(/[.\s·、，,。；;]+/).filter(Boolean);
   const lines=[];
-  let used=0;
-  for(const w of words.length?words:[fallback]) {
-    if(!lines.length || used+0.65+w.length>width) { lines.push([]); used=0; }
-    const group=lines[lines.length-1];
-    used+=w.length+(group.length?0.65:0);
-    group.push(w);
+  for(const word of words) {
+    const i=lines.length-1;
+    if(i>=0 && lines[i].length+1+word.length<=width) lines[i]+='、'+word;
+    else lines.push(word);
   }
-  const tail=lines[lines.length-1], prev=lines[lines.length-2];
-  if(prev && prev.length>=3 && tail.length===1 && prev[prev.length-1].length+tail[0].length+0.65<=width)
-    tail.unshift(prev.pop());
-  return lines.map(g=>g.join('  '));
+  const last=lines.length-1;
+  if(last>0 && !lines[last].includes('、')) {
+    const prev=lines[last-1].split('、');
+    const pair=prev[prev.length-1]+'、'+lines[last];
+    if(prev.length>=3 && pair.length<=width && pair.length<=lines[last-1].length) {
+      lines[last-1]=prev.slice(0,-1).join('、');
+      lines[last]=pair;
+    }
+  }
+  return lines.length?lines:[fallback];
 }
 
 export default async function(ctx) {
@@ -385,9 +389,10 @@ export default async function(ctx) {
       ...(days?[{type:'spacer',length:2},text('天',size-2,'medium',i?muted:gold)]:[]),
     ]);
   });
-  const width=small?8.6:large?9.5:10.6;
+  const width=small?8:large?9:11;
   const groups=[wrapItems(data.yi,'诸事不宜',width),wrapItems(data.ji,'诸事大吉',width)];
-  const budget=small?5:large?12:5;
+  const dense=!small && !large && groups[0].length+groups[1].length>5;
+  const budget=small?5:large?12:dense?6:5;
   const caps=[1,1];
   for(let n=2;n<budget;n++) {
     const a=groups[0].length-caps[0], b=groups[1].length-caps[1];
@@ -403,21 +408,9 @@ export default async function(ctx) {
     const chip=stack('row',[space(),text(i?'忌':'宜',body,'semibold',color),space()],
       {backgroundColor,borderRadius:chipWidth/2,width:chipWidth,height:chipWidth,
        borderWidth:0.6,borderColor:i?{light:'#C8202A44',dark:'#FF6B6B55'}:{light:'#1E8E5A44',dark:'#3FD98A55'}});
-    const rows=lines.map(s=>{
-      if(small) return stack('row',[text(s,body,'medium'),space()]);
-      // 空白在词间和两侧按比例分配；短的双词行两端多留半份。
-      const terms=s.split('  ');
-      const units=terms.reduce((n,w)=>n+w.length,0);
-      const edge=terms.length===1?1:terms.length===2 && units<=6?0.62:0.22;
-      const fill=flex=>({type:'spacer',flex});
-      const nodes=[fill(edge)];
-      for(const word of terms) {
-        if(nodes.length>1) nodes.push(fill(1));
-        nodes.push(text(word,large?body:13.5,'medium'));
-      }
-      return stack('row',[...nodes,fill(edge)],{alignItems:'center'});
-    });
-    return stack('row',[chip,stack('column',rows,{flex:1,gap:small?0:large?4:2})],{gap,alignItems:'center'});
+    const size=small||large?body:dense?12.5:13.5;
+    const rows=lines.map(line=>stack('row',[text(line,size,'medium'),space()]));
+    return stack('row',[chip,stack('column',rows,{flex:1,gap:small||dense?0:large?4:2})],{gap,alignItems:'center'});
   }
   const root={type:'widget',size:family,refreshAfter:ra.toISOString(),backgroundGradient:bg()};
   if(small) return {...root,padding:10,children:spread([countdown[0],section(0),section(1)])};
@@ -428,7 +421,7 @@ export default async function(ctx) {
   ],{gap:5,alignItems:'center'});
   const left=stack('column',spread(countdown),{width:large?106:96});
   const right=stack('column',[
-    {type:'spacer',flex:1},section(0),{type:'spacer',length:7},
+    {type:'spacer',flex:1},section(0),{type:'spacer',length:dense?4:7},
     {type:'spacer',flex:2},section(1),{type:'spacer',flex:1}
   ],{flex:1});
   const bodyRow=stack('row',[left,right],{flex:1,gap:large?20:17,alignItems:'center'});
