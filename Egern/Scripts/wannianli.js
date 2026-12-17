@@ -445,6 +445,49 @@ export default async function (ctx) {
     };
   }
   function yijiCard(compact, widthPct) {
+    if (family === 'systemMedium') {
+      // 以完整事项分行，分隔符不再触发整段缩字。宜忌共享五行预算。
+      const split = (text, limit) => {
+        const lines = [];
+        for (const word of text.split(/(?:\s*·\s*|[、，,。；;]+)/).filter(Boolean)) {
+          const i = lines.length - 1;
+          if (i >= 0 && (lines[i] + ' ' + word).length <= limit) lines[i] += ' ' + word;
+          else lines.push(word);
+        }
+        // 避免最后一行只挂一个短词。
+        const last = lines.length - 1;
+        if (last > 0 && lines[last].length <= 3) {
+          const prev = lines[last - 1].split(' ');
+          if (prev.length >= 3 && prev[prev.length - 1].length + 1 + lines[last].length <= limit) {
+            lines[last] = prev.pop() + ' ' + lines[last];
+            lines[last - 1] = prev.join(' ');
+          }
+        }
+        return lines;
+      };
+      const groups = [rawYi, rawJi].map(t => split(t, 11));
+      const caps = [2, 2];
+      const longer = groups[1].length > groups[0].length ? 1 : 0;
+      caps[longer] = 5 - Math.min(2, groups[1 - longer].length);
+      const row = (tag, color, bg, index) => {
+        const lines = groups[index].slice(0, caps[index]);
+        if (groups[index].length > lines.length) {
+          const i = lines.length - 1;
+          lines[i] = lines[i].replace(/ (?!.* )/, ' ') + '…';
+        }
+        const size = lines.length > 2 ? 11.5 : 12.5;
+        return { type: 'stack', direction: 'row', alignItems: 'center', children: [
+          { ...labelChip(tag, color, bg), padding: [3, 4] },
+          { type: 'spacer', length: 4 },
+          { type: 'stack', direction: 'column', flex: 1, alignItems: 'start', gap: 0,
+            children: lines.map(text => ({ type: 'text', text, maxLines: 1, minScale: 0.92,
+              font: { size, weight: 'medium' }, textColor: colors.main })) },
+        ] };
+      };
+      return { ...card([row('宜', colors.yi, colors.yiBg, 0),
+        { type: 'spacer', length: 5 }, row('忌', colors.ji, colors.jiBg, 1)], widthPct),
+        padding: [4, 6, 4, 6] };
+    }
     const yiTxt = compact ? rawYi.slice(0, 40) : rawYi;
     const jiTxt = compact ? rawJi.slice(0, 40) : rawJi;
     const row = (chip, text) => ({
@@ -490,14 +533,14 @@ export default async function (ctx) {
     widgetChildren = [
       topCard(),
       { type: "spacer", length: 8 },
-      bottomRow([countdownRows(getTopEvents(today, Y, NY, 5), 5)], "48%", null, null),
+      bottomRow([countdownRows(getTopEvents(today, Y, NY, 5), 5)], "37%", null, null),
     ];
   }
 
   // medium/large 右侧补宜忌卡
   if (family !== "systemSmall") {
     const rw = widgetChildren[2];
-    rw.children.push({ type: "spacer", length: pad.colGap }, yijiCard(family === "systemMedium", "48%"));
+    rw.children.push({ type: "spacer", length: pad.colGap }, yijiCard(family === "systemMedium", family === "systemLarge" ? "48%" : "59%"));
   }
 
   return {
