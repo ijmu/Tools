@@ -2,7 +2,7 @@ name: 📅 万年历小组件（优化版 v2）
 scriptings:
 - generic:
     name: wannianli
-    script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/wannianli.js
+    script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@2b206fe7d18bd8f02a9429719c149daaffd0c739/Egern/Scripts/wannianli.js
 widgets:
 - name: wannianli
   script_name: wannianli
