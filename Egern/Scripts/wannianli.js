@@ -403,7 +403,20 @@ export default async function(ctx) {
     const chip=stack('row',[space(),text(i?'忌':'宜',body,'semibold',color),space()],
       {backgroundColor,borderRadius:chipWidth/2,width:chipWidth,height:chipWidth,
        borderWidth:0.6,borderColor:i?{light:'#C8202A44',dark:'#FF6B6B55'}:{light:'#1E8E5A44',dark:'#3FD98A55'}});
-    const rows=lines.map(s=>stack('row',[text(s,body,'medium'),space()]));
+    const rows=lines.map(s=>{
+      if(small) return stack('row',[text(s,body,'medium'),space()]);
+      // 空白在词间和两侧按比例分配；短的双词行两端多留半份。
+      const terms=s.split('  ');
+      const units=terms.reduce((n,w)=>n+w.length,0);
+      const edge=terms.length===1?1:terms.length===2 && units<=6?0.62:0.22;
+      const fill=flex=>({type:'spacer',flex});
+      const nodes=[fill(edge)];
+      for(const word of terms) {
+        if(nodes.length>1) nodes.push(fill(1));
+        nodes.push(text(word,large?body:13.5,'medium'));
+      }
+      return stack('row',[...nodes,fill(edge)],{alignItems:'center'});
+    });
     return stack('row',[chip,stack('column',rows,{flex:1,gap:small?0:large?4:2})],{gap,alignItems:'center'});
   }
   const root={type:'widget',size:family,refreshAfter:ra.toISOString(),backgroundGradient:bg()};
