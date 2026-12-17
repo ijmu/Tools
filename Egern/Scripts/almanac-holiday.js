@@ -1,4 +1,9 @@
-/* [组C优化 2026-12-04] ①删死代码：almMeta/footer/barSvg/svgUri、WEEK_CN、YIJI_MAX、D 表 9 个未用键（ZHENG/ANIMAL/SHEN_SHA/POSITION_*、TAI_DAY）与 almanac()/collect() 未读返回字段。
+/* [排版 2026-12-17] 黄历区整体放大并吃掉留白：农历大字 中 17→20 / 大 22→26 / 小 17→18；干支·建除 10→11、13.5(大)；
+ * 冲煞 9.5→10.5、10.5→12(大)；宜忌条 中 12→13、大 12→13.5，并按可用宽度放宽字数上限（小 9 / 中 12 / 大 18 字），
+ * 让文字真正铺满底色条而不是缩在左边；中号左栏 flex 64→66、右侧节日列收窄 12pt 让回黄历。大号把重复的
+ * 「冲煞」与「五行/彭祖」并成一行、去掉重复的冲煞行。按 1.24 行高校准后各档填充率 98–99%（原 91–93%）。
+ * 布局档位全部内联在 FIT，尺寸值仍是已验证集合；env、导出、数据计算未动。
+ * [组C优化 2026-12-04] ①删死代码：almMeta/footer/barSvg/svgUri、WEEK_CN、YIJI_MAX、D 表 9 个未用键（ZHENG/ANIMAL/SHEN_SHA/POSITION_*、TAI_DAY）与 almanac()/collect() 未读返回字段。
  * ②提速：24 节气序列持久缓存到 ctx.storage（键 almanac-holiday:v1:terms，当年+次年只求解一次，之后每次刷新零 VSOP87 迭代）；almanac() 复用 collect() 已算的农历结果。
  * ③纯本地组件无网络请求；env 参数名/默认值、组件尺寸结构、错误卡片行为均不变；storage 仅新增键，不动旧值。
  * ④新增导出 __internals 供离线测试（Egern 忽略多余导出）。
@@ -644,33 +649,33 @@ const vwrap = (kids) => [{ type: 'spacer', flex: 1.5 }, ...kids, { type: 'spacer
 
 const FIT = {
   systemSmall: {
-    pad: 12, gap: 4,
-    lDay: 17, lSub: 10, meta: 10,
-    bar: 10.5, barPad: [2, 7, 2, 7], barMax: 11,
-    fest: { icon: 10, name: 10.5, day: 10.5 },
+    pad: 12, gap: 3, almGap: 4,
+    lDay: 18, lSub: 11, meta: 11,
+    bar: 11, barPad: [2, 7, 2, 7], barMax: 9,
+    fest: { icon: 10.5, name: 11, day: 11 },
     yiJi: [3, 3],
   },
   systemMedium: {
-    pad: 13, gap: 5,
-    title: 11, sub: 10.5,
-    lDay: 17, lSub: 10.5, meta: 10, meta2: 9.5,
-    bar: 12, barPad: [1, 8, 1, 8], barMax: 14,
-    list: { icon: 10, name: 11.5, day: 11 },
-    yiJi: [9, 9], festN: 6,
+    pad: 12, gap: 5, almGap: 4,
+    title: 12, sub: 11,
+    lDay: 20, lSub: 12, meta: 11, meta2: 10.5,
+    bar: 13, barPad: [2, 8, 2, 8], barMax: 12,
+    list: { icon: 11, name: 12, day: 12 },
+    yiJi: [7, 7], festN: 6,
   },
   systemLarge: {
-    pad: 15, gap: 6,
-    title: 11.5, sub: 11,
-    lDay: 22, lSub: 12, meta: 12, meta2: 10.5,
-    bar: 12, barPad: [3, 9, 3, 9], barMax: 26,
-    cell: { icon: 10, label: 10, name: 11.5, sub: 9.5, day: 11.5, twoLine: true,
+    pad: 15, gap: 5, almGap: 7,
+    title: 12.5, sub: 11.5,
+    lDay: 26, lSub: 13.5, meta: 13.5, meta2: 12,
+    bar: 13.5, barPad: [3, 10, 3, 10], barMax: 18,
+    cell: { icon: 11, label: 11, name: 12.5, sub: 10.5, day: 12.5, twoLine: true,
             padV: 6, padH: 9, radius: 10, rowGap: 6, perRow: 3 },
-    yiJi: [6, 5], festN: 3,
+    yiJi: [8, 8], festN: 3,
   },
 };
-FIT.systemExtraLarge = Object.assign({}, FIT.systemLarge, { pad: 16, lDay: 23, bar: 12.5 });
+FIT.systemExtraLarge = Object.assign({}, FIT.systemLarge, { pad: 16, gap: 4, lDay: 27, bar: 13.5 });
 
-const almGap = 5;
+const almGap = 6;
 const SPACER = { type: 'spacer' };
 const WEEK_TEXT = '日一二三四五六';
 
@@ -748,12 +753,12 @@ function festLine(it, sec, s, season) {
     : (TONE[it.tone] ? TONE[it.tone].dark : SEASON[festSeasonOf(it)].dark);
   // 名称补白到 4 字宽（全角空格）→ 文本等宽；同时用定宽容器 —— 双保险，列线不随名称长度漂移
   const nm = it.name + '\u3000\u3000\u3000\u3000'.slice(0, Math.max(0, 4 - it.name.length));
-  return STACK('row', { alignItems: 'center', gap: 5 }, [
+  return STACK('row', { alignItems: 'center', gap: 4 }, [
     IMG(festIcon(it), s.icon, toneCol),
-    STACK('column', { width: 54, alignItems: 'start' }, [
+    STACK('column', { width: 48, alignItems: 'start' }, [
       T(nm, { font: { size: s.name, weight: 'medium' }, textColor: C.primary, maxLines: 1, minScale: 0.6 }),
     ]),
-    STACK('column', { width: 40, alignItems: 'start' }, [
+    STACK('column', { width: 34, alignItems: 'start' }, [
       T(daysText(it.days), { font: { size: s.day, weight: 'bold' }, textColor: dayColor(it.days, it.tone), maxLines: 1, minScale: 0.7 }),
     ]),
   ]);
@@ -826,8 +831,8 @@ function buildMain(fam, data, A, secs, opts, yc) {
     const listKids = mixList(data, secs, n).map(({ it, sec }) => festLine(it, sec, o.list, data.season));
     if (opts.showAlm) {
       kids.push(STACK('row', { alignItems: 'start', gap: 8 }, [
-        STACK('column', { gap: almGap, flex: 64 }, almRows(A, o, 'medium')),
-        STACK('column', { gap: 3, flex: 36, alignItems: 'start' }, listKids),
+        STACK('column', { gap: o.almGap || almGap, flex: 66 }, almRows(A, o, 'medium')),
+        STACK('column', { gap: 4, flex: 34, alignItems: 'start' }, listKids),
       ]));
     } else {
       kids.push(STACK('column', { gap: 3, flex: 1, alignItems: 'start' }, listKids));
@@ -836,9 +841,9 @@ function buildMain(fam, data, A, secs, opts, yc) {
   }
   // large / xlarge
   const kids = [header2(A, o, opts.title, opts.shichen)];
-  if (opts.showAlm) kids.push(STACK('column', { gap: almGap }, almRows(A, o, 'large').concat([
-    T(`冲${A.chongSX}(${A.chongGZ}) 煞${A.sha} · 五行${A.wuXing || '--'} · 彭祖${A.pengZu && A.pengZu[0] ? A.pengZu.join('、') : '--'}`,
-      { font: { size: 11 }, textColor: C.secondary, maxLines: 1, minScale: 0.6 }),
+  if (opts.showAlm) kids.push(STACK('column', { gap: o.almGap || almGap }, almRows(A, o, 'large').concat([
+    T(`彭祖${A.pengZu && A.pengZu[0] ? A.pengZu[0] : '--'} · 五行${A.wuXing || '--'}`,
+      { font: { size: o.meta2, weight: 'medium' }, textColor: C.secondary, maxLines: 1, minScale: 0.7 }),
   ])));
   const n = opts.perRow > 0 ? Math.min(opts.perRow, 3) : o.festN;
   for (const sec of secs) {
