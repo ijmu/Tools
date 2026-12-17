@@ -396,6 +396,10 @@ export default async function(ctx) {
     const backgroundColor=i?{light:'#FDEBED',dark:'#42272B'}:{light:'#E5F4EB',dark:'#203B2D'};
     const chip=stack('row',[space(),text(i?'忌':'宜',body,'semibold',color),space()],
       {backgroundColor,borderRadius:5,width:chipWidth,height:chipWidth});
+    if(family==='systemMedium') {
+      const rows=lines.map(s=>stack('row',[text(s,body,'medium'),space()]));
+      return stack('row',[chip,stack('column',rows,{flex:1,gap:2})],{gap,alignItems:'center'});
+    }
     const content=stack('column',lines.map(s=>text(s,body,'medium')),
       {flex:1,alignItems:'start',gap:small?0:large?4:2});
     return stack('row',[chip,content],{gap,alignItems:'start'});
@@ -405,6 +409,18 @@ export default async function(ctx) {
   const details=[section(0),rule,section(1)];
   const heading=stack('row',[text('今日宜忌',head,'semibold',muted),space(),
     text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,head-0.5,'regular',muted)]);
+  if(family==='systemMedium') {
+    // 标题间距独立于正文的弹性空间，长短宜忌都不挤标题。
+    const card=(flex,title,items)=>stack('column',[
+      title,{type:'spacer',length:10},stack('column',items,{flex:1})
+    ],{flex,padding:[11,9,10,9],borderRadius:15,borderWidth:0.5,
+       borderColor:line,backgroundColor:{light:'#FFFFFF',dark:'#1C1C1E'}});
+    const festivals=card(36,stack('row',[text('节日倒数',head,'semibold',muted),space()]),spread(countdown));
+    const daily=card(64,heading,[space(),details[0],{type:'spacer',flex:2},details[2],space()]);
+    return {type:'widget',size:family,padding:5,refreshAfter:ra.toISOString(),
+      backgroundColor:{light:'#F2F2F7',dark:'#000000'},
+      children:[stack('row',[festivals,daily],{gap:7,flex:1,alignItems:'start'})]};
+  }
   const left=stack('column',spread([stack('row',[text('节日倒数',head,'semibold',muted),space()]),...countdown]),{flex:35});
   const divider=stack('column',[space()],{width:1,backgroundColor:line});
   const right=stack('column',spread([heading,...details]),{flex:65});
