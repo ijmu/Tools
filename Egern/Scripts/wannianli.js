@@ -1,10 +1,4 @@
-/**
- * 📅 Egern 万年历小组件（优化版 v3 · group B）
- * 1. 宜忌改「当日缓存优先」（同日数据不变，命中即零网络），三级兜底 API→当日缓存→建除十二神不变；yl_* 存储键与旧值兼容（兼容旧 {k,t} 键表）
- * 2. 修复 l2s 闰月次序（闰月排同序号常规月之后，solar↔lunar 往返恒等）；农历表补齐 1900–2100（原表止于 2049，2050+ 会 NaN）
- * 3. _yearDays/termDay/累计天数 memo 化、倒计时 diff 只算一次；月干支改按节气年干（立春换年）；删除死代码 yiSrc、未用 keys
- * 4. 纯函数以命名导出暴露供测试（Egern 仅用 default 导出，无影响）；新增 refreshAfter=次日 00:05 防跨天不刷新
- */
+/** 节日倒数与宜忌 · Egern */
 /*__LUNAR_START__*/
 const GAN = "甲乙丙丁戊己庚辛壬癸";
 const ZHI = "子丑寅卯辰巳午未申酉戌亥";
@@ -336,221 +330,87 @@ async function getYiJi(ctx, y, m, d) {
   return null;
 }
 
-export default async function (ctx) {
-  // ---------- 配色 ----------
-  const colors = {
-    outerBg: { light: "#F2F2F7", dark: "#000000" },
-    cardBg: { light: "#FFFFFF", dark: "#1C1C1E" },
-    cardBorder: { light: "rgba(0,0,0,0.08)", dark: "rgba(255,255,255,0.08)" },
-    main: { light: "#1C1C1E", dark: "#FFFFFF" },
-    sub: { light: "#6C6C70", dark: "#8E8E93" },
-    gold: { light: "#A67C00", dark: "#E5C07B" },
-    yi: { light: "#2E7D32", dark: "#66BB6A" },
-    yiBg: { light: "#E8F5E9", dark: "#1B3320" },
-    ji: { light: "#C62828", dark: "#EF5350" },
-    jiBg: { light: "#FFEBEE", dark: "#3E1C1C" },
-    dot: {
-      legal: "#FF6B6B",
-      term: "#4ECDC4",
-      folk: "#E5B93D",
-      other: "#6C9BCF",
-    },
-  };
+// 节日倒数与宜忌：单卡，系统浅色/深色自适应。
+const ink = {light:'#1C1C1E',dark:'#F5F5F7'};
+const muted = {light:'#64646B',dark:'#B7B7BF'};
+const gold = {light:'#976100',dark:'#F3C56C'};
+const line = {light:'#E2E2E6',dark:'#39393C'};
+const text = (text,size,weight='regular',textColor=ink) => ({type:'text',text,font:{size,weight},textColor,maxLines:1,minScale:0.88});
+const stack = (direction,children,props={}) => ({type:'stack',direction,children,...props});
+const space = () => ({type:'spacer'});
+const spread = rows => rows.flatMap((r,i)=>i?[space(),r]:[r]);
 
-  const font = {
-    title: 15,
-    lunar: 11,
-    label: 12,
-    body: 12,
-    row: 11,
-  };
-  const pad = { outer: 6, card: 10, rowGap: 3, colGap: 8 };
-
-  // ---------- 初始化 ----------
-  const now = new Date();
-  const Y = now.getFullYear(), M = now.getMonth() + 1, D = now.getDate(), H = now.getHours();
-  const W = "日一二三四五六"[now.getDay()];
-  const today = fmtYMD(Y, M, D);
-  const NY = Y + 1;
-
-  // 干支（全本地，无网络依赖）；月干支用节气年干（立春换年）
-  const lunar = Lunar.toObj(Y, M, D);
-  const dayGZ = getDayGanZhi(Y, M, D);
-  const monthGZ = getMonthGanZhi(termYearGan(Y, M, D), Y, M, D);
-  const yearGZ = lunar.gz + "年";
-  const hourGZ = getHourGanZhi(dayGZ[0], H);
-  const gzLine = `${yearGZ} ${monthGZ}月 ${dayGZ}日 ${hourGZ} · ${lunar.cn}(${lunar.ani})`;
-
-  // 宜忌（缓存优先，零重复网络请求）
-  let api = await getYiJi(ctx, Y, M, D);
-  if (!api) {
-    const off = JIANCHU_YIJI[getJianChu(Y, M, D, monthGZ)];
-    api = { yi: off[0], ji: off[1], src: "local" };
+// 按完整事项排版。半角间隔比汉字窄，末行过短则从上一行移一个词。
+function wrapItems(raw, fallback, width) {
+  const words = String(raw||'').split(/[.\s·、，,。；;]+/).filter(Boolean).slice(0,8);
+  const lines=[];
+  let used=0;
+  for(const w of words.length?words:[fallback]) {
+    if(!lines.length || used+0.65+w.length>width) { lines.push([]); used=0; }
+    const group=lines[lines.length-1];
+    used+=w.length+(group.length?0.65:0);
+    group.push(w);
   }
-  const rawYi = pretty(api.yi) || "诸事不宜";
-  const rawJi = pretty(api.ji) || "诸事大吉";
+  const tail=lines[lines.length-1], prev=lines[lines.length-2];
+  if(prev && prev.length>=3 && tail.length===1 && prev[prev.length-1].length+tail[0].length+0.65<=width)
+    tail.unshift(prev.pop());
+  return lines.map(g=>g.join('  '));
+}
 
-  // 次日 00:05 刷新（跨天不显示旧日期）
-  const ra = new Date(now);
-  ra.setHours(0, 5, 0, 0);
-  if (ra <= now) ra.setDate(ra.getDate() + 1);
-  const refreshAfter = ra.toISOString();
-
-  // ---------- 倒计时行 ----------
-  function countdownRows(events, maxItems) {
-    const children = [];
-    for (let i = 0; i < maxItems; i++) {
-      if (i > 0) children.push({ type: "spacer", length: pad.rowGap });
-      if (i < events.length) {
-        const it = events[i];
-        const diff = it[3] !== undefined ? it[3] : dateDiff(today, it[1]);
-        const color = colors.dot[it[2]] || colors.main;
-        children.push({
-          type: "stack", direction: "row", alignItems: "center",
-          children: [
-            { type: "text", text: "●", font: { size: font.row - 3, weight: "bold" }, textColor: color },
-            { type: "spacer", length: 4 },
-            { type: "text", text: it[0], font: { size: font.row, weight: "regular" }, textColor: colors.main, flex: 1 },
-            { type: "text", text: diff === 0 ? "今天" : diff + "天", font: { size: font.row, weight: "bold" }, textColor: diff === 0 ? color : colors.sub },
-          ],
-        });
-      } else {
-        children.push({ type: "stack", direction: "row", children: [{ type: "text", text: " ", font: { size: font.row }, textColor: colors.main }] });
-      }
-    }
-    return { type: "stack", direction: "column", children };
+export default async function(ctx) {
+  const family=ctx.widgetFamily||'systemMedium';
+  const small=family==='systemSmall', large=family==='systemLarge'||family==='systemExtraLarge';
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth()+1, d=now.getDate();
+  const ra=new Date(y,m-1,d+1,0,5);
+  const events=getTopEvents(fmtYMD(y,m,d),y,y+1,small?1:large?8:5);
+  let data=await getYiJi(ctx,y,m,d);
+  if(!data) {
+    const gz=getMonthGanZhi(termYearGan(y,m,d),y,m,d);
+    const [yi,ji]=JIANCHU_YIJI[getJianChu(y,m,d,gz)];
+    data={yi,ji};
   }
-
-  // ---------- 卡片构件 ----------
-  function card(children, widthPct) {
-    const c = {
-      type: "stack", direction: "column",
-      backgroundColor: colors.cardBg, borderRadius: 12, borderWidth: 0.5,
-      borderColor: colors.cardBorder, padding: pad.card, children,
-    };
-    if (widthPct) c.size = { width: widthPct };
-    return c;
+  const body=small?11.5:large?15:13, head=large?13:11;
+  const countdown=events.map(([name,,,days],i)=>{
+    const color=i?ink:gold;
+    const size=large?15:13;
+    return stack('row',[
+      text(name,size,i?'regular':'semibold',color),space(),
+      text(days?String(days):'今天',size,'semibold',color),
+      ...(days?[{type:'spacer',length:2},text('天',size-2,'medium',i?muted:gold)]:[]),
+    ]);
+  });
+  const width=small?8.6:large?9.5:10.6;
+  const groups=[wrapItems(data.yi,'诸事不宜',width),wrapItems(data.ji,'诸事大吉',width)];
+  const budget=small?5:large?12:5;
+  const caps=[1,1];
+  for(let n=2;n<budget;n++) {
+    const a=groups[0].length-caps[0], b=groups[1].length-caps[1];
+    if(a<=0 && b<=0) break;
+    caps[a>b || (a===b && caps[0]<=caps[1])?0:1]++;
   }
-  function topCard(widthPct) {
-    return card([
-      { type: "text", text: `${Y}年${M}月${D}日 周${W}`, font: { size: font.title, weight: "bold" }, textColor: colors.main, textAlign: "center" },
-      { type: "spacer", length: 4 },
-      { type: "text", text: gzLine, font: { size: font.lunar, weight: "medium" }, textColor: colors.gold, textAlign: "center" },
-    ], widthPct);
+  const chipWidth=small?17:large?24:20, gap=small?5:7;
+  function section(i) {
+    const lines=groups[i].slice(0,caps[i]);
+    if(groups[i].length>lines.length) lines[lines.length-1]+='…';
+    const color=i?{light:'#B6262A',dark:'#FF8585'}:{light:'#22713E',dark:'#7FDA99'};
+    const backgroundColor=i?{light:'#FDEBED',dark:'#42272B'}:{light:'#E5F4EB',dark:'#203B2D'};
+    const chip=stack('row',[space(),text(i?'忌':'宜',body,'semibold',color),space()],
+      {backgroundColor,borderRadius:5,width:chipWidth,height:chipWidth});
+    const content=stack('column',lines.map(s=>text(s,body,'medium')),
+      {flex:1,alignItems:'start',gap:small?0:large?4:2});
+    return stack('row',[chip,content],{gap,alignItems:'start'});
   }
-  function labelChip(txt, color, bg) {
-    return {
-      type: "stack", direction: "row", padding: [2, 6], backgroundColor: bg, borderRadius: 4,
-      children: [{ type: "text", text: txt, font: { size: font.label, weight: "bold" }, textColor: color }],
-    };
-  }
-  function yijiCard(compact, widthPct) {
-    if (family === 'systemMedium') {
-      // 以完整事项分行，分隔符不再触发整段缩字。宜忌共享五行预算。
-      const split = (text, limit) => {
-        const lines = [];
-        for (const word of text.split(/(?:\s*·\s*|[、，,。；;]+)/).filter(Boolean)) {
-          const i = lines.length - 1;
-          if (i >= 0 && (lines[i] + ' ' + word).length <= limit) lines[i] += ' ' + word;
-          else lines.push(word);
-        }
-        // 避免最后一行只挂一个短词。
-        const last = lines.length - 1;
-        if (last > 0 && lines[last].length <= 3) {
-          const prev = lines[last - 1].split(' ');
-          if (prev.length >= 3 && prev[prev.length - 1].length + 1 + lines[last].length <= limit) {
-            lines[last] = prev.pop() + ' ' + lines[last];
-            lines[last - 1] = prev.join(' ');
-          }
-        }
-        return lines;
-      };
-      const groups = [rawYi, rawJi].map(t => split(t, 11));
-      const caps = [2, 2];
-      const longer = groups[1].length > groups[0].length ? 1 : 0;
-      caps[longer] = 5 - Math.min(2, groups[1 - longer].length);
-      const row = (tag, color, bg, index) => {
-        const lines = groups[index].slice(0, caps[index]);
-        if (groups[index].length > lines.length) {
-          const i = lines.length - 1;
-          lines[i] = lines[i].replace(/ (?!.* )/, ' ') + '…';
-        }
-        const size = lines.length > 2 ? 11.5 : 12.5;
-        return { type: 'stack', direction: 'row', alignItems: 'center', children: [
-          { ...labelChip(tag, color, bg), padding: [3, 4] },
-          { type: 'spacer', length: 4 },
-          { type: 'stack', direction: 'column', flex: 1, alignItems: 'start', gap: 0,
-            children: lines.map(text => ({ type: 'text', text, maxLines: 1, minScale: 0.92,
-              font: { size, weight: 'medium' }, textColor: colors.main })) },
-        ] };
-      };
-      return { ...card([row('宜', colors.yi, colors.yiBg, 0),
-        { type: 'spacer', length: 5 }, row('忌', colors.ji, colors.jiBg, 1)], widthPct),
-        padding: [4, 6, 4, 6] };
-    }
-    const yiTxt = compact ? rawYi.slice(0, 40) : rawYi;
-    const jiTxt = compact ? rawJi.slice(0, 40) : rawJi;
-    const row = (chip, text) => ({
-      type: "stack", direction: "row", alignItems: "center",
-      children: [
-        chip,
-        { type: "spacer", length: 5 },
-        { type: "text", text, font: { size: dynSize(text, font.body), weight: "regular" }, textColor: colors.main, flex: 1 },
-      ],
-    });
-    return card([
-      row(labelChip("宜", colors.yi, colors.yiBg), yiTxt),
-      { type: "spacer", length: pad.rowGap },
-      row(labelChip("忌", colors.ji, colors.jiBg), jiTxt),
-    ], widthPct);
-  }
-  function bottomRow(leftChildren, lw, rightChildren, rw) {
-    const ch = [card(leftChildren, lw)];
-    if (rightChildren) ch.push({ type: "spacer", length: pad.colGap }, card(rightChildren, rw));
-    return { type: "stack", direction: "row", children: ch };
-  }
-
-  // ---------- 分档渲染（small/medium/large 结构与原版一致） ----------
-  const family = (ctx && ctx.widgetFamily) || "systemMedium";
-  let widgetChildren;
-  if (family === "systemSmall") {
-    widgetChildren = [
-      { type: "text", text: `${M}月${D}日 周${W}`, font: { size: 18, weight: "bold" }, textColor: colors.main, textAlign: "center" },
-      { type: "spacer", length: 2 },
-      { type: "text", text: `${lunar.cn} · ${lunar.ani}年`, font: { size: 12, weight: "medium" }, textColor: colors.gold, textAlign: "center" },
-      { type: "spacer", length: 6 },
-      yijiCard(true),
-    ];
-  } else if (family === "systemLarge") {
-    widgetChildren = [
-      topCard(),
-      { type: "spacer", length: 8 },
-      bottomRow([countdownRows(getTopEvents(today, Y, NY, 8), 8)], "48%", null, null),
-      { type: "spacer", length: 8 },
-      yijiCard(false),
-    ];
-  } else {
-    widgetChildren = [
-      topCard(),
-      { type: "spacer", length: 8 },
-      bottomRow([countdownRows(getTopEvents(today, Y, NY, 5), 5)], "37%", null, null),
-    ];
-  }
-
-  // medium/large 右侧补宜忌卡
-  if (family !== "systemSmall") {
-    const rw = widgetChildren[2];
-    rw.children.push({ type: "spacer", length: pad.colGap }, yijiCard(family === "systemMedium", family === "systemLarge" ? "48%" : "59%"));
-  }
-
-  return {
-    type: "widget",
-    size: family === "systemSmall" ? "systemSmall" : family === "systemLarge" ? "systemLarge" : "systemMedium",
-    padding: pad.outer,
-    backgroundColor: colors.outerBg,
-    refreshAfter,
-    children: widgetChildren,
-  };
+  const rule=stack('row',[{type:'spacer',length:gap+chipWidth},
+    stack('row',[space()],{height:1,flex:1,backgroundColor:line})]);
+  const details=[section(0),rule,section(1)];
+  const heading=stack('row',[text('今日宜忌',head,'semibold',muted),space(),
+    text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,head-0.5,'regular',muted)]);
+  const left=stack('column',spread([stack('row',[text('节日倒数',head,'semibold',muted),space()]),...countdown]),{flex:35});
+  const divider=stack('column',[space()],{width:1,backgroundColor:line});
+  const right=stack('column',spread([heading,...details]),{flex:65});
+  return {type:'widget',size:family,padding:small?10:large?16:[10,13,10,13],
+    backgroundColor:{light:'#FFFFFF',dark:'#1C1C1E'},refreshAfter:ra.toISOString(),
+    children:small?spread([...countdown,...details]):[stack('row',[left,divider,right],{gap:10,flex:1,alignItems:'start'})]};
 }
 
 // 供测试的纯函数命名导出（Egern 只使用 default 导出）
