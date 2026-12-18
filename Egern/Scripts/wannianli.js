@@ -430,8 +430,11 @@ export default async function(ctx) {
     {type:'spacer',flex:1},section(0),{type:'spacer',length:sectionGap},
     {type:'spacer',flex:2},section(1),{type:'spacer',flex:1}
   ],{flex:1});
+  // 中号标题保持左右各 14pt，正文两栏等宽整体右移 14pt。
+  if(!large) title.padding=[0,14,0,0];
   const bodyRow=stack('row',[left,right],{flex:1,gap:large?20:14,alignItems:'center'});
-  return {...root,padding:large?16:[12,14,12,14],gap:large?16:10,children:[title,bodyRow]};
+  if(!large) bodyRow.padding=[0,0,0,14];
+  return {...root,padding:large?16:[12,0,12,14],gap:large?16:10,children:[title,bodyRow]};
 }
 
 // 供测试的纯函数命名导出（Egern 只使用 default 导出）
