@@ -346,25 +346,28 @@ const stack = (direction,children,props={}) => ({type:'stack',direction,children
 const space = () => ({type:'spacer'});
 const spread = rows => rows.flatMap((r,i)=>i?[space(),r]:[r]);
 
-// 先按完整词组换行，再加顿号，标点只出现在两个事项之间。
+// 三分之一字宽的固定空格。优先少换行，再平衡每行余宽，避免末行孤词。
+const wordGap='\u2004';
 function wrapItems(raw, fallback, width) {
   const words=String(raw||'').split(/[.\s·、，,。；;]+/).filter(Boolean);
-  const lines=[];
-  for(const word of words) {
-    const i=lines.length-1;
-    if(i>=0 && lines[i].length+1+word.length<=width) lines[i]+='、'+word;
-    else lines.push(word);
-  }
-  const last=lines.length-1;
-  if(last>0 && !lines[last].includes('、')) {
-    const prev=lines[last-1].split('、');
-    const pair=prev[prev.length-1]+'、'+lines[last];
-    if(prev.length>=3 && pair.length<=width && pair.length<=lines[last-1].length) {
-      lines[last-1]=prev.slice(0,-1).join('、');
-      lines[last]=pair;
+  const n=words.length;
+  if(!n) return [fallback];
+  const best=Array(n+1);
+  best[n]={rows:0,cost:0};
+  for(let i=n-1;i>=0;i--){
+    let used=0;
+    for(let j=i;j<n;j++){
+      used+=words[j].length+(j===i?0:0.35);
+      if(j>i && used>width) break;
+      const tail=best[j+1], rows=tail.rows+1;
+      const cost=tail.cost+(width-used)**2*(j===n-1?0.65:1)+(j===i && n>1?8:0);
+      if(!best[i] || rows<best[i].rows || (rows===best[i].rows && cost<best[i].cost))
+        best[i]={rows,cost,next:j+1};
     }
   }
-  return lines.length?lines:[fallback];
+  const lines=[];
+  for(let i=0;i<n;i=best[i].next) lines.push(words.slice(i,best[i].next).join(wordGap));
+  return lines;
 }
 
 export default async function(ctx) {
@@ -391,12 +394,12 @@ export default async function(ctx) {
   });
   const chipWidth=small?18:large?28:24, gap=small?5:8;
   // 按较窄屏幕预留字宽，整组同字号；先收紧行距，仍放不下才缩字号。
-  const availableW=small?104:large?136:153;
+  const availableW=small?104:large?136:161;
   const availableH=small?106:large?260:104;
   const maxSize=small?11.5:large?15:13.5;
   let groups, size=maxSize, rowGap, sectionGap;
   for(;;size-=0.25) {
-    const width=Math.max(1,Math.floor(availableW/size));
+    const width=Math.max(1,availableW/size);
     groups=[wrapItems(data.yi,'诸事不宜',width),wrapItems(data.ji,'诸事大吉',width)];
     const height=g=>groups.reduce((sum,lines)=>sum+Math.max(chipWidth,
       lines.length*size*1.25+(lines.length-1)*g),0);
@@ -422,12 +425,12 @@ export default async function(ctx) {
     text('岁时',15,'bold'),space(),
     text(`${m}月${d}日 周${'日一二三四五六'[now.getDay()]}`,11,'regular',muted)
   ],{gap:5,alignItems:'center'});
-  const left=stack('column',spread(countdown),{width:large?106:96});
+  const left=stack('column',spread(countdown),{width:large?106:91});
   const right=stack('column',[
     {type:'spacer',flex:1},section(0),{type:'spacer',length:sectionGap},
     {type:'spacer',flex:2},section(1),{type:'spacer',flex:1}
   ],{flex:1});
-  const bodyRow=stack('row',[left,right],{flex:1,gap:large?20:17,alignItems:'center'});
+  const bodyRow=stack('row',[left,right],{flex:1,gap:large?20:14,alignItems:'center'});
   return {...root,padding:large?16:[12,14,12,14],gap:large?16:10,children:[title,bodyRow]};
 }
 
