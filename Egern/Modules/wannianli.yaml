@@ -5,7 +5,7 @@ icon: https://cdn.jsdelivr.net/gh/ijmu/Tools@8efbd4385805f00d7730c7530efe479f33a
 scriptings:
   - generic:
       name: 岁时
-      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@9d01f0736442610bff26788fa0af5227ec49924c/Egern/Scripts/wannianli.js
+      script_url: https://cdn.jsdelivr.net/gh/ijmu/Tools@95671e9ff7fbf220243f95d14bc0b9debf4112ed/Egern/Scripts/wannianli.js
       timeout: 20
 widgets:
   - name: 岁时
