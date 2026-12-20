@@ -1,0 +1,28 @@
+# Egern external rule set | Apple APNs | 2026-12-20
+# Source: https://support.apple.com/en-us/102266 (IPv4/IPv6 ranges)
+# Cross-checked against GitHub rule sets: Repcz/Tool, Moli-X/Resources,
+# dler-io/Rules, HotKids/Rules, QuixoticHeart/rule-set, FANGSEANG/category-mihomo
+# Apple's whole IPv4 block is NOT included on purpose; only APNs-dedicated ranges.
+# identity.apple.com (APNs cert portal, not a push transport) is NOT included.
+# Policy is set by the importing configuration.
+no_resolve: true
+
+domain_suffix_set:
+  - push.apple.com
+  - push-apple.com.akadns.net
+  - courier-push-apple.com.akadns.net
+domain_keyword_set:
+  - apple.com.edgekey.net
+
+ip_cidr_set:
+  - "17.57.144.0/22"
+  - "17.188.20.0/23"
+  - "17.188.128.0/18"
+  - "17.249.0.0/16"
+  - "17.252.0.0/16"
+
+ip_cidr6_set:
+  - "2403:300:a42::/48"
+  - "2403:300:a51::/48"
+  - "2620:149:a44::/48"
+  - "2a01:b740:a42::/48"
