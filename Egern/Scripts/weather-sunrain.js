@@ -1142,6 +1142,7 @@ async function getWeather(force = false, param, fam) {
       }
       if (tMax && tMin && Number(tMax) < Number(tMin)) { const tmp = tMax; tMax = tMin; tMin = tmp }
       const textDay = d.textDay || codeToText(d.codeDay) || (idx === 0 ? (dz.weather || sk.weather) : '') || '—'
+      const sun = sunTimes(code, fxDate)
       return {
         fxDate,
         tempMax: tMax || '--',
@@ -1151,11 +1152,12 @@ async function getWeather(force = false, param, fam) {
         textDay,
         windDay: d.windDay || '',
         precip: idx === 0 ? String(sk.rain24h || sk.rain || '0') : '',
-        sunrise: '06:00',
-        sunset: '18:30',
+        sunrise: sun.rise,
+        sunset: sun.set,
       }
     })
 
+    const baseSun = sunTimes(code, baseIso)
     const todayObj = days[0] || {
       fxDate: baseIso,
       tempMax: validTempStr(dz.temp) || validTempStr(fcList[0] && fcList[0].fc) || validTempStr(sk.temp) || '--',
@@ -1163,8 +1165,8 @@ async function getWeather(force = false, param, fam) {
       iconDay: sk.weathercode || dz.weathercode || sk.weather || '00',
       textDay: dz.weather || sk.weather || '—',
       precip: String(sk.rain24h || sk.rain || '0'),
-      sunrise: '06:00',
-      sunset: '18:30',
+      sunrise: baseSun.rise,
+      sunset: baseSun.set,
     }
 
     const curTemp = validTempStr(sk.temp) || todayObj.tempMax || '--'
@@ -1329,6 +1331,48 @@ function isNight(data) {
   if (m && rise && set) return m[1] < rise || m[1] >= set
   const t = observation.match(/T(\d{2}):/)
   return t ? Number(t[1]) < 6 || Number(t[1]) >= 18 : false
+}
+
+// ─── 日出日落估算：9 位城市代码取省级坐标 + 太阳赤纬求时角 ───
+// 中国天气网页面不带日出日落，这里按城市代码第 4–5 位定位省份，用省会坐标近似；
+// 省内东西跨度带来的误差一般在一小时内，仅影响昼夜图标与日出日落文案。
+const PROVINCE_SUN = {
+  '01': [116.4, 39.9, '北京'], '02': [121.5, 31.2, '上海'], '03': [117.2, 39.1, '天津'],
+  '04': [106.5, 29.6, '重庆'], '05': [126.6, 45.8, '黑龙江'], '06': [125.3, 43.9, '吉林'],
+  '07': [123.4, 41.8, '辽宁'], '08': [111.7, 40.8, '内蒙古'], '09': [114.5, 38.0, '河北'],
+  '10': [112.5, 37.9, '山西'], '11': [108.9, 34.3, '陕西'], '12': [117.0, 36.7, '山东'],
+  '13': [87.6, 43.8, '新疆'], '14': [91.1, 29.6, '西藏'], '15': [101.8, 36.6, '青海'],
+  '16': [103.8, 36.1, '甘肃'], '17': [106.3, 38.5, '宁夏'], '18': [113.6, 34.7, '河南'],
+  '19': [118.8, 32.1, '江苏'], '20': [114.3, 30.6, '湖北'], '21': [120.2, 30.3, '浙江'],
+  '22': [117.3, 31.9, '安徽'], '23': [119.3, 26.1, '福建'], '24': [115.9, 28.7, '江西'],
+  '25': [113.0, 28.2, '湖南'], '26': [106.7, 26.6, '贵州'], '27': [104.1, 30.7, '四川'],
+  '28': [113.3, 23.1, '广东'], '29': [102.7, 25.0, '云南'], '30': [108.3, 22.8, '广西'],
+  '31': [110.3, 20.0, '海南'], '32': [114.2, 22.3, '香港'], '33': [113.5, 22.2, '澳门'],
+  '34': [121.5, 25.0, '台湾'],
+}
+const SUN_FALLBACK = { rise: '06:00', set: '18:30' }
+
+function minutesToHM(m) {
+  const t = Math.round(m)
+  if (!Number.isFinite(t)) return ''
+  const v = Math.max(0, Math.min(1439, t))
+  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
+}
+
+// code 为 9 位中国天气网城市代码；isoDate 为 YYYY-MM-DD（按北京时间当日）
+function sunTimes(code, isoDate) {
+  const geo = PROVINCE_SUN[String(code == null ? '' : code).slice(3, 5)]
+  const iso = String(isoDate || '').slice(0, 10)
+  const d = new Date(`${iso}T00:00:00Z`)
+  if (!geo || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(d.getTime())) return SUN_FALLBACK
+  const doy = Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000)
+  const lat = geo[1] * Math.PI / 180
+  const dec = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (doy + 10) / 365)
+  const cosH = -Math.tan(lat) * Math.tan(dec)
+  if (!(cosH > -1 && cosH < 1)) return SUN_FALLBACK
+  const halfDay = Math.acos(cosH) * 180 / Math.PI / 15 * 60
+  const noon = (12 - (geo[0] - 120) / 15) * 60
+  return { rise: minutesToHM(noon - halfDay), set: minutesToHM(noon + halfDay) }
 }
 
 function codeToText(code) {

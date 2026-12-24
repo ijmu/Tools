@@ -37,7 +37,7 @@ name: 天气·黄历
 description: 温度、湿度、天气状况、风雨提醒与本地黄历；单卡三档自适应，免 Key
 author: Minis
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/weather-almanac.yaml
-icon: https://raw.githubusercontent.com/SIJULY/egern-radar/main/weather-icon.png
+icon: cloud.sun.fill
 
 env_schema:
   CITY:
