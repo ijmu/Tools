@@ -1,4 +1,4 @@
-name: 天气·晴雨
+name: 天气
 description: 蓝灰 UI · 中国天气网免 Key 数据 · 农历/预警/逐时/五日预报/湿度进度条，支持 IP 自动定位与灵动岛
 author: Minis（基于 SIJULY/egern-radar WeatherWdg 优化）
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/weather-sunrain.yaml
@@ -15,7 +15,7 @@ compat_arguments_schema:
 env_schema:
   CACHE_MIN:
     name: 缓存时长
-    description: 实况数据缓存分钟数；期间刷新直接读缓存不请求
+    description: 实况数据缓存分钟数；组件刷新间隔跟着它走，期间刷新直接读缓存不请求
     default_value: "20"
   STALE_HOURS:
     name: 旧数据兜底
@@ -30,10 +30,10 @@ rules:
       match: "weather.com.cn"
       policy: DIRECT
   - domain_suffix:
-      match: "bilibili.com"
+      match: "api.live.bilibili.com"
       policy: DIRECT
   - domain_suffix:
-      match: "useragentinfo.com"
+      match: "ip.useragentinfo.com"
       policy: DIRECT
   - domain_suffix:
       match: "ipapi.co"
@@ -51,5 +51,5 @@ scriptings:
       CITY: '{{{weatherCity}}}'
 
 widgets:
-- name: 天气·晴雨
+- name: 天气
   script_name: weathercn

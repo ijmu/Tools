@@ -1,4 +1,4 @@
-# 晨曦天气·黄历（Egern 小组件模块）
+# 天气·黄历（Egern 小组件模块）
 # 订阅：https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Modules/weather-almanac.yaml
 #
 # 【用途】
@@ -8,7 +8,7 @@
 # 【安装】
 # 1. Egern → 模块 → 添加，粘贴上方订阅地址。
 # 2. 保存并启用模块，在模块设置中选择城市与显示选项。
-# 3. 在 Egern 小组件画廊中添加“晨曦天气·黄历”。
+# 3. 在 Egern 小组件画廊中添加「天气·黄历」。
 #
 # 【参数】
 # - CITY：城市名或 9 位城市代码；留空或填“自动”时按 IP 定位。
@@ -17,8 +17,8 @@
 # - SHOW_FESTIVAL：填 1 显示节日倒数，默认 0。
 #
 # 【刷新 / 缓存】
-# - 组件约 15 分钟请求刷新；天气成功数据缓存 20 分钟。
-# - 网络失败时可回退至 6 小时内缓存；城市代码缓存 30 天。
+# - 组件刷新间隔跟随 CACHE_MIN（默认 20 分钟）；天气成功数据缓存同样时长。
+# - 网络失败时可回退至 STALE_HOURS（默认 24 小时）内的缓存；城市代码缓存 30 天。
 # - 定位或天气长期不更新时，可先填写明确城市名，再手动刷新组件。
 #
 # 【常见问题】
@@ -33,7 +33,7 @@
 # 【数据来源 / 维护边界】
 # - 天气：中国天气网；自动定位使用模块规则中列出的公开定位服务。
 # - 黄历：脚本内置农历与宜忌算法；不得与原“黄历与节日”组件共用入口或缓存键。
-name: 晨曦天气·黄历
+name: 天气·黄历
 description: 温度、湿度、天气状况、风雨提醒与本地黄历；单卡三档自适应，免 Key
 author: Minis
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/weather-almanac.yaml
@@ -56,6 +56,14 @@ env_schema:
     name: 显示节日倒数
     description: 填 1 在黄历卡显示「距 XX 节 N 天」
     default_value: "0"
+  CACHE_MIN:
+    name: 缓存时长
+    description: 实况数据缓存分钟数；组件刷新间隔跟着它走，默认 20
+    default_value: "20"
+  STALE_HOURS:
+    name: 旧数据兜底
+    description: 抓取失败时旧数据最长可继续展示的小时数（角标变黄提示）
+    default_value: "24"
 
 rules:
   - domain_suffix:
@@ -67,7 +75,7 @@ rules:
       policy: DIRECT
       name: Bilibili IP 定位
   - domain_suffix:
-      match: useragentinfo.com
+      match: ip.useragentinfo.com
       policy: DIRECT
       name: UserAgentInfo 定位
   - domain_suffix:
@@ -86,5 +94,5 @@ scriptings:
       timeout: 60
 
 widgets:
-  - name: 晨曦天气·黄历
+  - name: 天气·黄历
     script_name: weather-almanac

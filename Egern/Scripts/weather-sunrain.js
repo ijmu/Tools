@@ -1,5 +1,5 @@
 /**
- * 天气·晴雨 (Egern 小组件版，优化版)
+ * 天气 (Egern 小组件版，优化版)
  * 数据来源：中国天气网 (weather.com.cn) 免 Key 方案（基于 SIJULY/egern-radar WeatherWdg 改进）
  * 改进点：
  *   - CACHE_MIN 缓存时长（默认 20 分钟）、STALE_HOURS 过期兜底时长（默认 24 小时）
@@ -12,7 +12,7 @@
  *   - 删除无引用的 saveSettings；env、缓存键前缀与各尺寸渲染结构不变
  * 环境变量：
  *   CITY / LOCATION / QWEATHER_LOCATION: 城市名（如 合肥、北京、阳江）、9 位城市代码，或 "自动"（默认按 IP 自动定位）
- *   CACHE_MIN: 实况数据缓存分钟数（默认 20）
+ *   CACHE_MIN: 实况数据缓存分钟数，同时作为组件刷新间隔（默认 20）
  *   STALE_HOURS: 抓取失败时旧数据最长可展示小时数（默认 24）
  */
 
@@ -162,6 +162,7 @@ function getNextLunarFestivalInfo(date) {
 
 // ─── 存储与缓存工具 (适配 Egern ctx.storage) ───
 let _activeCtx = null
+let _refreshMin = 20 // 组件刷新间隔跟着缓存时长走，默认 20 分钟
 
 function storageGet(key) {
   try {
@@ -202,9 +203,11 @@ function settings(ctx) {
     const n = Number(v)
     return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt
   }
+  const cacheMin = num(env.CACHE_MIN != null ? env.CACHE_MIN : saved.cacheMin, 20, 5, 180)
+  _refreshMin = cacheMin
   return {
     location: loc,
-    cacheMin: num(env.CACHE_MIN != null ? env.CACHE_MIN : saved.cacheMin, 20, 5, 180),
+    cacheMin,
     staleHours: num(env.STALE_HOURS != null ? env.STALE_HOURS : saved.staleHours, 24, 1, 168),
   }
 }
@@ -760,22 +763,25 @@ async function httpGetText(url, headers = {}, timeoutSec = 8) {
   if (!ctx || !ctx.http) throw new Error('Egern HTTP 上下文不可用')
   let lastErr = null
   for (let i = 0; i < 2; i++) {
+    let fatal = false
     try {
       const resp = await ctx.http.get(url, {
         headers,
         timeout: timeoutSec * 1000,
       })
-      if (!resp) throw new Error('HTTP no-response')
-      if (resp.status < 200 || resp.status >= 400) {
-        // 4xx 是确定性失败，重试无意义；仅 5xx 与网络错误重试一次
-        if (resp.status < 500) throw new Error(`HTTP ${resp.status}`)
+      if (!resp) {
+        lastErr = new Error('HTTP no-response')
+      } else if (resp.status >= 200 && resp.status < 400) {
+        return typeof resp.text === 'function' ? await resp.text() : String(resp.body || '')
+      } else {
         lastErr = new Error(`HTTP ${resp.status}`)
-        continue
+        // 4xx 是确定性失败，重试无意义；仅 5xx 与网络错误重试一次
+        fatal = resp.status < 500
       }
-      return typeof resp.text === 'function' ? await resp.text() : String(resp.body || '')
     } catch (e) {
       lastErr = e
     }
+    if (fatal) break
   }
   throw lastErr
 }
@@ -1399,7 +1405,7 @@ function createContainer(isRoot = false) {
         type: 'widget',
         backgroundColor: COLORS.bgTop(),
         backgroundGradient: widgetBackgroundGradient(),
-        refreshAfter: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        refreshAfter: new Date(Date.now() + _refreshMin * 60000).toISOString(),
         children: [],
       }
     : {
@@ -1997,13 +2003,13 @@ function createErrorWidget(errMsg) {
   const w = createContainer(true)
   w.layoutVertically()
   w.setPadding(16, 16, 16, 16)
-  addText(w, '天气·晴雨', { size: 12, weight: 'semibold', color: COLORS.blue() })
+  addText(w, '天气', { size: 12, weight: 'semibold', color: COLORS.blue() })
   w.addSpacer(6)
   addText(w, '天气暂不可用', { size: 18, weight: 'bold', color: COLORS.ink() })
   w.addSpacer(6)
   addText(
     w,
-    clean(errMsg) || '请检查网络连接或模块中的城市参数（CITY，如 合肥、北京 或 自动）。',
+    clean(errMsg) || '请在模块设置里填城市（如 合肥、北京），留空则自动定位。',
     { size: 10, color: COLORS.secondary(), lineLimit: 3 }
   )
   return w.toDSL()

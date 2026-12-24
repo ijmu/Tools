@@ -1,5 +1,5 @@
 /**
- * 晨曦天气·黄历 · Egern 小组件脚本（generic）
+ * 天气·黄历 · Egern 小组件脚本（generic）
  *
  * 【用途 / 调用入口】
  * 由 Egern/Modules/weather-almanac.yaml 注册为 weather-almanac，提供天气与本地黄历三档组件。
@@ -9,11 +9,12 @@
  * CITY：城市名、9 位城市代码或“自动”；兼容 QWEATHER_LOCATION / LOCATION 旧别名。
  * ALM_STYLE：aurora（默认，hark 为兼容别名）或 classic。
  * SHOW_ALM=0：隐藏黄历；SHOW_FESTIVAL=1：显示节日倒数。
+ * CACHE_MIN / STALE_HOURS：缓存分钟数与失败兜底小时数（默认 20 / 24）。
  * ALM_MEDIUM：仅 classic 版式使用，hero（默认）或 band。
  * YI_COUNT / JI_COUNT：仅 classic 版式使用；aurora 按三档可用行数动态装箱。
  *
  * 【刷新 / 缓存】
- * 组件约 15 分钟刷新；天气缓存 20 分钟，失败时可回退至 6 小时内缓存；城市代码缓存 30 天。
+ * 组件刷新间隔跟随 CACHE_MIN（默认 20 分钟）；失败时可回退至 STALE_HOURS（默认 24 小时）内的缓存；城市代码缓存 30 天。
  * 缓存命名空间固定为 qweather-sunrain:v2:，不得与其他黄历组件共用。
  *
  * 【数据来源 / 维护边界】
@@ -116,6 +117,7 @@ function getNextLunarFestivalInfo(date) {
 
 // ─── 存储与缓存工具 (适配 Egern ctx.storage) ───
 let _activeCtx = null
+let _refreshMin = 20 // 组件刷新间隔跟着缓存时长走，默认 20 分钟
 
 function storageGet(key) {
   try {
@@ -152,7 +154,17 @@ function settings(ctx) {
     cleanEnvCity(saved.location) ||
     DEFAULTS.location ||
     '自动'
-  return { location: loc }
+  const num = (v, dflt, lo, hi) => {
+    const n = Number(v)
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : dflt
+  }
+  const cacheMin = num(env.CACHE_MIN != null ? env.CACHE_MIN : saved.cacheMin, 20, 5, 180)
+  _refreshMin = cacheMin
+  return {
+    location: loc,
+    cacheMin,
+    staleHours: num(env.STALE_HOURS != null ? env.STALE_HOURS : saved.staleHours, 24, 1, 168),
+  }
 }
 
 
@@ -707,18 +719,25 @@ async function httpGetText(url, headers = {}, timeoutSec = 8) {
   if (!ctx || !ctx.http) throw new Error('Egern HTTP 上下文不可用')
   let lastErr = null
   for (let i = 0; i < 2; i++) {
+    let fatal = false
     try {
       const resp = await ctx.http.get(url, {
         headers,
         timeout: timeoutSec * 1000,
       })
-      if (!resp || resp.status < 200 || resp.status >= 400) {
-        throw new Error(`HTTP ${resp ? resp.status : 'no-response'}`)
+      if (!resp) {
+        lastErr = new Error('HTTP no-response')
+      } else if (resp.status >= 200 && resp.status < 400) {
+        return typeof resp.text === 'function' ? await resp.text() : String(resp.body || '')
+      } else {
+        lastErr = new Error(`HTTP ${resp.status}`)
+        // 4xx 是确定性失败，重试无意义；仅 5xx 与网络错误重试一次
+        fatal = resp.status < 500
       }
-      return typeof resp.text === 'function' ? await resp.text() : String(resp.body || '')
     } catch (e) {
       lastErr = e
     }
+    if (fatal) break
   }
   throw lastErr
 }
@@ -738,6 +757,10 @@ function normalizeCnCityName(raw) {
 }
 
 async function getCityByIP() {
+  // 0. 快路径：6 小时内已成功定位过，直接复用（避免每次刷新都打 IP 接口）
+  const lastKnown = storageGet(NS + 'last-ip-city')
+  if (lastKnown && lastKnown.city && age(lastKnown.at) >= 0 && age(lastKnown.at) < 21600000) return lastKnown.city
+
   // 1. 优先使用中国天气网官方原生 IP 定位（同源 weather.com.cn 直连，支持全国省市区且不受海外 IP 库归属地偏差影响）
   try {
     const text = await httpGetText(`https://wgeo.weather.com.cn/ip/?_=${Date.now()}`, WC_HEADERS, 4)
@@ -1018,12 +1041,15 @@ async function fetch7DayCached(code) {
   }
 }
 async function getWeather(force = false, param, fam) {
-  const raw = String(param != null ? param : settings().location).trim()
+  const cfg = settings()
+  const raw = String(param != null ? param : cfg.location).trim()
   const isAuto = !raw || /^(自动|gps|auto)$/i.test(raw)
   const need7 = !/accessory|systemSmall|^small$/i.test(String(fam || ''))
   const cacheKey = binding(isAuto ? '自动' : raw) + (need7 ? '' : ':compact')
+  const cacheMs = cfg.cacheMin * 60000
+  const staleMs = cfg.staleHours * 3600000
   const cached = storageGet(cacheKey)
-  if (!force && cached && age(cached.fetchedAt) >= 0 && age(cached.fetchedAt) < 1200000) {
+  if (!force && cached && age(cached.fetchedAt) >= 0 && age(cached.fetchedAt) < cacheMs) {
     return Object.assign({}, cached, { stale: false })
   }
   try {
@@ -1146,7 +1172,7 @@ async function getWeather(force = false, param, fam) {
     storageSet(cacheKey, data)
     return data
   } catch (e) {
-    if (cached && age(cached.fetchedAt) >= 0 && age(cached.fetchedAt) < 21600000) {
+    if (cached && age(cached.fetchedAt) >= 0 && age(cached.fetchedAt) < staleMs) {
       return Object.assign({}, cached, { stale: true })
     }
     throw e
@@ -1923,7 +1949,7 @@ function addAlmCard(parent, A) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- *  晨曦天气·黄历渲染层
+ *  天气·黄历渲染层
  *  ─ 单卡信息层级：天气主区 → 风雨提醒 → 黄历摘要 → 预报：
  *    对角三段渐变底 · 半透明玻璃卡（#FFFFFF1A/26 + 大圆角）· iOS 系统色
  *    · 迷你色点 · 满宽表头（左图标+标题 / 右时间）· 靠 spacer 撑开的留白
@@ -2189,7 +2215,7 @@ function harkSmall(data, A) {
   return {
     type: 'widget', padding: [6, 8], gap: 2,
     backgroundGradient: hbg(cond, isNight(data)),
-    refreshAfter: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    refreshAfter: new Date(Date.now() + _refreshMin * 60000).toISOString(),
     url: 'https://www.weather.com.cn/',
     children: card,
   }
@@ -2310,7 +2336,7 @@ function harkMedium(data, A) {
   const week = '日一二三四五六'[(A && A.week) != null ? A.week : shifted.getUTCDay()]
   const month = A && A.m ? A.m : shifted.getUTCMonth() + 1
   const day = A && A.d ? A.d : shifted.getUTCDate()
-  const title = '黄历与天气'
+  const title = '天气·黄历'
   const header = hRow([
     hT(title, 11, AHW.primary(), 'semibold', { minScale: 0.7 }),
     hSp(),
@@ -2319,7 +2345,7 @@ function harkMedium(data, A) {
   return {
     type: 'widget', padding: 13, gap: 3,
     backgroundGradient: ahwBg(),
-    refreshAfter: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    refreshAfter: new Date(Date.now() + _refreshMin * 60000).toISOString(),
     url: 'https://www.weather.com.cn/',
     children: [
       { type: 'spacer', flex: 1.5 },
@@ -2377,7 +2403,7 @@ function harkLarge(data, A) {
   return {
     type: 'widget', padding: [9, 11], gap: 3,
     backgroundGradient: hbg(cond, isNight(data)),
-    refreshAfter: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    refreshAfter: new Date(Date.now() + _refreshMin * 60000).toISOString(),
     url: 'https://www.weather.com.cn/',
     children: card,
   }
@@ -2426,7 +2452,7 @@ function createContainer(isRoot = false) {
         type: 'widget',
         backgroundColor: COLORS.bgTop(),
         backgroundGradient: widgetBackgroundGradient(),
-        refreshAfter: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        refreshAfter: new Date(Date.now() + _refreshMin * 60000).toISOString(),
         children: [],
       }
     : {
@@ -3239,13 +3265,13 @@ function createErrorWidget(errMsg) {
   const w = createContainer(true)
   w.layoutVertically()
   w.setPadding(16, 16, 16, 16)
-  addText(w, '和风天气·晴雨', { size: 12, weight: 'semibold', color: COLORS.blue() })
+  addText(w, '天气·黄历', { size: 12, weight: 'semibold', color: COLORS.blue() })
   w.addSpacer(6)
   addText(w, '天气暂不可用', { size: 18, weight: 'bold', color: COLORS.ink() })
   w.addSpacer(6)
   addText(
     w,
-    clean(errMsg) || '请检查网络连接或模块中的位置参数设置（如 合肥、北京 或 自动）。',
+    clean(errMsg) || '请在模块设置里填城市（如 合肥、北京），留空则自动定位。',
     { size: 10, color: COLORS.secondary(), maxLines: 3 }
   )
   return w.toDSL()
