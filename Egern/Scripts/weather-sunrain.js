@@ -6,6 +6,11 @@
  *   - IP 定位结果 6 小时快路径复用，减少每次刷新的定位请求
  *   - HTTP 仅对网络错误/5xx 重试（4xx 立即失败）
  *   - 支持灵动岛（dynamicIsland）尺寸；小号组件增加明天预报提示
+ * 【2026-12-24】
+ *   - 成为唯一的天气组件：黄历版已删除，缓存命名空间统一为 qweather-sunrain:v3:
+ *   - 日出日落按城市代码 + 太阳赤纬实时计算，昼夜与逐时图标据此判定
+ *   - 预警按红/橙/黄/蓝分级着色，按严重度取首条并标出总数；AQI 按六档取色
+ *   - 大尺寸补气压、日出日落与紫外线；指标行扩到四列
  * 【2026-12-04 优化】
  *   - 7 天/逐时预报独立缓存 2 小时（NS+'seven7:<code>'）：主缓存过期刷新只重取实况接口，
  *     抓取失败时回退最近一次 7d 缓存；accessory/小尺寸不再请求 7d 页面
@@ -1023,6 +1028,35 @@ function calcFeelsLike(tempVal, rhVal, windKmhVal) {
   return String(Math.round(at))
 }
 
+function aqiTone(label) {
+  const t = String(label || '')
+  if (t === '优') return COLORS.green()
+  if (t === '良') return COLORS.teal()
+  if (t === '轻度') return COLORS.amber()
+  if (t === '中度') return COLORS.warm()
+  if (t) return COLORS.red()
+  return COLORS.secondary()
+}
+
+function warnRank(title) {
+  const t = String(title || '')
+  if (/红/.test(t)) return 4
+  if (/橙/.test(t)) return 3
+  if (/黄/.test(t)) return 2
+  if (/蓝/.test(t)) return 1
+  return 0
+}
+
+// 中国天气网预警按颜色分四级，标题里带「xx色预警」
+function warnTone(title) {
+  const t = String(title || '')
+  if (/红/.test(t)) return { color: COLORS.red(), symbol: 'exclamationmark.octagon.fill' }
+  if (/橙/.test(t)) return { color: COLORS.warm(), symbol: 'exclamationmark.triangle.fill' }
+  if (/黄/.test(t)) return { color: COLORS.amber(), symbol: 'exclamationmark.triangle.fill' }
+  if (/蓝/.test(t)) return { color: COLORS.cyan(), symbol: 'exclamationmark.circle.fill' }
+  return { color: COLORS.amber(), symbol: 'exclamationmark.triangle.fill' }
+}
+
 function aqiCategory(val) {
   const n = Number(val)
   if (!Number.isFinite(n) || n <= 0) return ''
@@ -1192,7 +1226,9 @@ async function getWeather(force = false, param, fam) {
     const aqiVal = String(sk.aqi || '').trim()
     const aqi = aqiVal && Number.isFinite(Number(aqiVal)) ? { value: aqiVal, label: aqiCategory(aqiVal) } : undefined
     const warnings = alarms && alarms.length
-      ? alarms.map(w => ({ title: String(w.w13 || `${w.w5 || ''}${w.w7 || ''}预警` || '').trim() })).filter(w => w.title && w.title !== '预警')
+      ? alarms.map(w => ({ title: String(w.w13 || `${w.w5 || ''}${w.w7 || ''}预警` || '').trim() }))
+          .filter(w => w.title && w.title !== '预警')
+          .sort((a, b) => warnRank(b.title) - warnRank(a.title)) // 最严重的排第一
       : []
 
     const data = {
@@ -1253,6 +1289,7 @@ const COLORS = {
   tealTrack: () => dynColor('#D7E9EA', '#29484D'),
   panel: () => dynColor('#EAF0F7', '#1D2B41'),
   amber: () => dynColor('#A96A17', '#F1C077'),
+  red: () => dynColor('#C0392B', '#FF6B5E'),
   bgTop: () => dynColor('#FCFDFF', '#1B2A42'),
   bgBottom: () => dynColor('#EDF3FA', '#101A2C'),
 }
@@ -1784,7 +1821,7 @@ function addMediumDetails(parent, data) {
   const aqi = data.aqi && clean(data.aqi.value) ? `AQI ${clean(data.aqi.label)} ${clean(data.aqi.value)}` : 'AQI —'
   const precip = clean(data.now.precip)
   const warning = clean(data.warnings && data.warnings[0] && data.warnings[0].title)
-  const aqiColor = data.aqi && data.aqi.label === '优' ? COLORS.green() : COLORS.amber()
+  const aqiColor = aqiTone(data.aqi && data.aqi.label)
 
   const col = parent.addStack()
   col.layoutVertically()
@@ -1813,12 +1850,13 @@ function addMediumDetails(parent, data) {
     const wRow = col.addStack()
     wRow.layoutHorizontally()
     wRow.centerAlignContent()
-    addSymbol(wRow, 'exclamationmark.triangle.fill', 8, COLORS.amber())
+    const tone = warnTone(warning)
+    addSymbol(wRow, tone.symbol, 8, tone.color)
     wRow.addSpacer(3)
     addText(wRow, `${warning}${data.warnings.length > 1 ? ` · 共${data.warnings.length}条` : ''}`, {
       size: 8.2,
       weight: 'semibold',
-      color: COLORS.amber(),
+      color: tone.color,
       minScale: 0.62,
     })
   }
@@ -1845,6 +1883,9 @@ function addMetric(parent, symbol, label, value) {
 function addHours(parent, data) {
   const hours = (data.hourly || []).slice(0, 6)
   if (!hours.length) return false
+  const today = getToday(data)
+  const rise = clean(today && today.sunrise) || '06:00'
+  const set = clean(today && today.sunset) || '18:30'
 
   const box = parent.addStack()
   box.layoutHorizontally()
@@ -1862,7 +1903,8 @@ function addHours(parent, data) {
     const hr = Number(hStr)
     addText(col, `${hStr}时`, { size: 9, color: COLORS.secondary() })
     col.addSpacer(3)
-    addWeatherIcon(col, h.icon, 15, /^n/i.test(String(h.icon || '')) || hr < 6 || hr >= 18)
+    const hh = `${String(Number.isFinite(hr) ? hr : 12).padStart(2, '0')}:00`
+    addWeatherIcon(col, h.icon, 15, /^n/i.test(String(h.icon || '')) || hh < rise || hh >= set)
     col.addSpacer(3)
     addText(col, temp(h.temp), {
       size: 10,
@@ -1947,27 +1989,50 @@ function buildLarge(w, data) {
   metrics.layoutHorizontally()
   addMetric(metrics, 'thermometer.medium', '体感', temp(data.now.feelsLike))
   metrics.addSpacer()
-  addMetric(metrics, 'wind', '风向 / 风力', wind || unit(data.now.windSpeed, ' km/h'))
+  addMetric(metrics, 'wind', '风', wind || unit(data.now.windSpeed, ' km/h'))
   metrics.addSpacer()
   addMetric(metrics, 'eye', '能见度', unit(data.now.vis, ' km'))
+  metrics.addSpacer()
+  addMetric(metrics, 'gauge.medium', '气压', unit(data.now.pressure, ' hPa'))
+
+  const sunRow = w.addStack()
+  sunRow.layoutHorizontally()
+  sunRow.centerAlignContent()
+  const today = getToday(data)
+  const rise = clean(today && today.sunrise) || '06:00'
+  const set = clean(today && today.sunset) || '18:30'
+  addSymbol(sunRow, 'sunrise.fill', 9, COLORS.warm())
+  sunRow.addSpacer(3)
+  addText(sunRow, `日出 ${rise}`, { size: 9, color: COLORS.secondary(), monospaced: true })
+  sunRow.addSpacer(12)
+  addSymbol(sunRow, 'sunset.fill', 9, COLORS.violet())
+  sunRow.addSpacer(3)
+  addText(sunRow, `日落 ${set}`, { size: 9, color: COLORS.secondary(), monospaced: true })
+  sunRow.addSpacer()
+  const life = data.life || {}
+  const uv = clean(life.uv)
+  const umb = clean(life.umbrella)
+  if (uv && uv !== '--') addText(sunRow, `UV ${uv.slice(0, 6)}`, { size: 8.5, color: COLORS.quiet(), minScale: 0.7 })
+  else if (umb && umb !== '--') addText(sunRow, umb.slice(0, 8), { size: 8.5, color: COLORS.quiet(), minScale: 0.7 })
 
   w.addSpacer(8)
   addForecast(w, data, false)
 
   if (warning) {
     w.addSpacer(6)
+    const tone = warnTone(warning)
     const warnBox = w.addStack()
     warnBox.layoutHorizontally()
     warnBox.centerAlignContent()
     warnBox.backgroundColor = COLORS.panel()
     warnBox.cornerRadius = 8
     warnBox.setPadding(5, 8, 5, 8)
-    addSymbol(warnBox, 'exclamationmark.triangle.fill', 10, COLORS.amber())
+    addSymbol(warnBox, tone.symbol, 10, tone.color)
     warnBox.addSpacer(5)
     addText(warnBox, `${warning}${data.warnings.length > 1 ? ` · 共${data.warnings.length}条` : ''}`, {
       size: 10,
       weight: 'medium',
-      color: COLORS.amber(),
+      color: tone.color,
     })
   }
 }

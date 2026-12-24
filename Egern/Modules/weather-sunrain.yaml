@@ -1,5 +1,5 @@
 name: 天气
-description: 蓝灰 UI · 中国天气网免 Key 数据 · 农历/预警/逐时/五日预报/湿度进度条，支持 IP 自动定位与灵动岛
+description: 蓝灰 UI · 中国天气网免 Key · 预警分级、逐时与五日预报、日出日落 · 支持 IP 自动定位、锁屏与灵动岛
 author: Minis（基于 SIJULY/egern-radar WeatherWdg 优化）
 homepage: https://github.com/ijmu/Tools/tree/main/Egern/Modules/weather-sunrain.yaml
 icon: cloud.sun.rain.fill

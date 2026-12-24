@@ -14,7 +14,7 @@ const toMin = hm => {
 }
 const diff = (a, b) => Math.abs(toMin(a) - toMin(b))
 
-for (const name of ['weather-sunrain', 'WeatherWdg-almanac']) {
+for (const name of ['weather-sunrain']) {
   const { sunTimes, PROVINCE_SUN } = await load(name, 'sunTimes, PROVINCE_SUN')
 
   test(name + ' 已知城市与公开日出日落相差不超过 15 分钟', () => {
