@@ -1841,19 +1841,18 @@ function addMediumDetails(parent, data) {
   row2.centerAlignContent()
   addDetailChip(row2, 'eye', `能见度 ${unit(data.now.vis, 'km')}`, COLORS.violet(), COLORS.violet())
   row2.addSpacer()
-  addDetailChip(row2, 'cloud.rain.fill', `降水 ${precip ? `${precip}mm` : '—'}`, COLORS.cyan(), COLORS.cyan())
-  row2.addSpacer()
+  // 有预警时预警与湿度同行，把「降水」让位，避免中号三行细节挤爆高度
+  if (!warning) {
+    addDetailChip(row2, 'cloud.rain.fill', `降水 ${precip ? `${precip}mm` : '—'}`, COLORS.cyan(), COLORS.cyan())
+    row2.addSpacer()
+  }
   addHumidityDetail(row2, data)
-
   if (warning) {
-    col.addSpacer(3)
-    const wRow = col.addStack()
-    wRow.layoutHorizontally()
-    wRow.centerAlignContent()
+    row2.addSpacer()
     const tone = warnTone(warning)
-    addSymbol(wRow, tone.symbol, 9, tone.color)
-    wRow.addSpacer(3)
-    addText(wRow, `${warning}${data.warnings.length > 1 ? ` · 共${data.warnings.length}条` : ''}`, {
+    addSymbol(row2, tone.symbol, 9, tone.color)
+    row2.addSpacer(3)
+    addText(row2, `${warning}${data.warnings.length > 1 ? ` · 共${data.warnings.length}条` : ''}`, {
       size: 9.2,
       weight: 'semibold',
       color: tone.color,
