@@ -1609,21 +1609,21 @@ function addHeader(parent, data) {
   const row = parent.addStack()
   row.layoutHorizontally()
   row.centerAlignContent()
-  addSymbol(row, 'location.fill', 8, COLORS.blue())
+  addSymbol(row, 'location.fill', 9, COLORS.blue())
   row.addSpacer(3)
   addText(row, clean(data.place) || '当前位置', {
-    size: 9,
+    size: 10,
     weight: 'semibold',
     color: COLORS.blue(),
     minScale: 0.72,
   })
   row.addSpacer()
   if (data.partial && data.partial.length) {
-    addText(row, '部分数据缺失', { size: 7.5, color: COLORS.amber() })
+    addText(row, '部分数据缺失', { size: 8.6, color: COLORS.amber() })
     row.addSpacer(4)
   }
   addText(row, updated(data), {
-    size: 8,
+    size: 9,
     color: data.stale ? COLORS.amber() : COLORS.quiet(),
     monospaced: true,
   })
@@ -1635,12 +1635,12 @@ function addHumidity(parent, data, width = 64) {
   const row = parent.addStack()
   row.layoutHorizontally()
   row.centerAlignContent()
-  addSymbol(row, 'drop.fill', 8, COLORS.blue())
+  addSymbol(row, 'drop.fill', 9, COLORS.blue())
   row.addSpacer(4)
-  addText(row, '湿度', { size: 9, color: COLORS.secondary() })
+  addText(row, '湿度', { size: 10, color: COLORS.secondary() })
   row.addSpacer(4)
   addText(row, humidity == null ? '—' : `${Math.round(humidity)}%`, {
-    size: 9,
+    size: 10,
     weight: 'medium',
     color: COLORS.blue(),
     monospaced: true,
@@ -1675,7 +1675,7 @@ function addDateFestival(parent, data, compact = false) {
   col.layoutVertically()
   col.centerAlignContent()
   addText(col, info.date, {
-    size: compact ? 8.5 : 9.5,
+    size: compact ? 9.5 : 10.5,
     weight: 'semibold',
     color: COLORS.secondary(),
     minScale: 0.7,
@@ -1683,7 +1683,7 @@ function addDateFestival(parent, data, compact = false) {
   if (info.festival) {
     col.addSpacer(1)
     addText(col, info.festival, {
-      size: compact ? 7.5 : 8.5,
+      size: compact ? 8.6 : 9.6,
       weight: 'semibold',
       color: COLORS.highColor(),
       minScale: 0.68,
@@ -1699,7 +1699,7 @@ function addHero(parent, data, opts = {}) {
   row.centerAlignContent()
 
   addText(row, temp(data.now.temp), {
-    size: large ? 46 : compact ? 36 : 40,
+    size: large ? 46 : compact ? 34 : 40,
     weight: 'bold',
     color: COLORS.ink(),
     monospaced: true,
@@ -1717,7 +1717,7 @@ function addHero(parent, data, opts = {}) {
   condRow.layoutHorizontally()
   condRow.addSpacer()
   addText(condRow, clean(data.now.text) || '实况暂缺', {
-    size: large ? 13 : 11,
+    size: large ? 13.5 : 12,
     weight: 'medium',
     color: COLORS.ink(),
     minScale: 0.7,
@@ -1726,7 +1726,7 @@ function addHero(parent, data, opts = {}) {
   const hlRow = right.addStack()
   hlRow.layoutHorizontally()
   hlRow.addSpacer()
-  addHighLow(hlRow, data, large ? 11 : compact ? 9 : 10)
+  addHighLow(hlRow, data, large ? 11.5 : compact ? 10 : 11)
 }
 
 function addForecast(parent, data, compact = false) {
@@ -1735,7 +1735,7 @@ function addForecast(parent, data, compact = false) {
   row.layoutHorizontally()
   row.centerAlignContent()
   if (!days.length) {
-    addText(row, '未来五天预报暂缺', { size: 10, color: COLORS.secondary() })
+    addText(row, '未来五天预报暂缺', { size: 11, color: COLORS.secondary() })
     return
   }
   days.forEach(({ date, day }, i) => {
@@ -1744,7 +1744,7 @@ function addForecast(parent, data, compact = false) {
     col.layoutVertically()
     col.centerAlignContent()
     addText(col, i === 0 ? '明天' : dayLabel(date), {
-      size: compact ? 8.5 : 9,
+      size: compact ? 9.5 : 10.2,
       weight: i === 0 ? 'semibold' : 'medium',
       color: i === 0 ? COLORS.blue() : COLORS.secondary(),
     })
@@ -1753,31 +1753,31 @@ function addForecast(parent, data, compact = false) {
       const mid = col.addStack()
       mid.layoutHorizontally()
       mid.centerAlignContent()
-      addWeatherIcon(mid, day && day.iconDay, 13, false)
+      addWeatherIcon(mid, day && day.iconDay, 14, false)
       mid.addSpacer(2)
       const p = clean(day && day.precip)
       const shortWea = clean(day && day.textDay).replace(/转.*$/, '').slice(0, 3)
       addText(mid, p ? `${p}mm` : (shortWea || '—'), {
-        size: 7.5,
+        size: 8.8,
         color: p && Number(p) > 0 ? COLORS.cyan() : COLORS.quiet(),
         monospaced: Boolean(p),
       })
     } else {
-      addWeatherIcon(col, day && day.iconDay, 15, false)
+      addWeatherIcon(col, day && day.iconDay, 16, false)
     }
     col.addSpacer(compact ? 2 : 3)
     const temps = col.addStack()
     temps.layoutHorizontally()
     temps.centerAlignContent()
     addText(temps, temp(day && day.tempMax), {
-      size: compact ? 9 : 9.5,
+      size: compact ? 10 : 10.5,
       weight: 'semibold',
       color: COLORS.highColor(),
       monospaced: true,
     })
     temps.addSpacer(3)
     addText(temps, temp(day && day.tempMin), {
-      size: compact ? 9 : 9.5,
+      size: compact ? 10 : 10.5,
       color: COLORS.lowColor(),
       monospaced: true,
     })
@@ -1788,13 +1788,13 @@ function addDetailChip(parent, symbol, value, tint, textColor) {
   const chip = parent.addStack()
   chip.layoutHorizontally()
   chip.centerAlignContent()
-  addSymbol(chip, symbol, 8, tint || COLORS.blue())
+  addSymbol(chip, symbol, 9, tint || COLORS.blue())
   chip.addSpacer(3)
   addText(chip, value, {
-    size: 8.3,
+    size: 9.5,
     weight: 'medium',
     color: textColor || COLORS.secondary(),
-    minScale: 0.7,
+    minScale: 0.8,
   })
 }
 
@@ -1804,13 +1804,13 @@ function addHumidityDetail(parent, data) {
   const row = parent.addStack()
   row.layoutHorizontally()
   row.centerAlignContent()
-  addSymbol(row, 'drop.fill', 8, COLORS.teal())
+  addSymbol(row, 'drop.fill', 9, COLORS.teal())
   row.addSpacer(3)
   addText(row, humidity == null ? '湿度 —' : `湿度 ${Math.round(humidity)}%`, {
-    size: 8.3,
+    size: 9.5,
     weight: 'medium',
     color: COLORS.teal(),
-    minScale: 0.75,
+    minScale: 0.8,
   })
   row.addSpacer(3)
   addProgressBar(row, 18, 3, humidity != null ? humidity / 100 : 0, COLORS.tealTrack(), COLORS.teal())
@@ -1851,10 +1851,10 @@ function addMediumDetails(parent, data) {
     wRow.layoutHorizontally()
     wRow.centerAlignContent()
     const tone = warnTone(warning)
-    addSymbol(wRow, tone.symbol, 8, tone.color)
+    addSymbol(wRow, tone.symbol, 9, tone.color)
     wRow.addSpacer(3)
     addText(wRow, `${warning}${data.warnings.length > 1 ? ` · 共${data.warnings.length}条` : ''}`, {
-      size: 8.2,
+      size: 9.2,
       weight: 'semibold',
       color: tone.color,
       minScale: 0.62,
@@ -1868,12 +1868,12 @@ function addMetric(parent, symbol, label, value) {
   const top = col.addStack()
   top.layoutHorizontally()
   top.centerAlignContent()
-  addSymbol(top, symbol, 9, COLORS.blue())
+  addSymbol(top, symbol, 10, COLORS.blue())
   top.addSpacer(4)
-  addText(top, label, { size: 9, color: COLORS.secondary() })
+  addText(top, label, { size: 10, color: COLORS.secondary() })
   col.addSpacer(4)
   addText(col, value, {
-    size: 11,
+    size: 12,
     weight: 'semibold',
     color: COLORS.ink(),
     minScale: 0.75,
@@ -1901,13 +1901,13 @@ function addHours(parent, data) {
     col.centerAlignContent()
     const hStr = h.hourText ? String(h.hourText).slice(0, 2) : String(h.fxTime).slice(11, 13)
     const hr = Number(hStr)
-    addText(col, `${hStr}时`, { size: 9, color: COLORS.secondary() })
+    addText(col, `${hStr}时`, { size: 10, color: COLORS.secondary() })
     col.addSpacer(3)
     const hh = `${String(Number.isFinite(hr) ? hr : 12).padStart(2, '0')}:00`
-    addWeatherIcon(col, h.icon, 15, /^n/i.test(String(h.icon || '')) || hh < rise || hh >= set)
+    addWeatherIcon(col, h.icon, 16, /^n/i.test(String(h.icon || '')) || hh < rise || hh >= set)
     col.addSpacer(3)
     addText(col, temp(h.temp), {
-      size: 10,
+      size: 11,
       weight: 'semibold',
       color: COLORS.ink(),
       monospaced: true,
@@ -1934,7 +1934,7 @@ function buildSmall(w, data) {
   addWeatherIcon(hero, data.now.icon, 32, isNight(data))
   w.addSpacer(2)
   addText(w, clean(data.now.text) || '实况暂缺', {
-    size: 11,
+    size: 12,
     weight: 'medium',
     color: COLORS.ink(),
   })
@@ -1942,14 +1942,14 @@ function buildSmall(w, data) {
   const hlRow = w.addStack()
   hlRow.layoutHorizontally()
   hlRow.centerAlignContent()
-  addHighLow(hlRow, data, 10)
+  addHighLow(hlRow, data, 11)
   hlRow.addSpacer()
   const tmr = getForecast(data)[0]
   if (tmr && tmr.day) {
     const p = clean(tmr.day.precip)
     const rainy = (p && Number(p) > 0) || /雨|雪/.test(clean(tmr.day.textDay))
     addText(hlRow, `明天 ${temp(tmr.day.tempMax)}/${temp(tmr.day.tempMin)}${rainy ? ' ☂' : ''}`, {
-      size: 8.5,
+      size: 9.2,
       color: rainy ? COLORS.cyan() : COLORS.quiet(),
       monospaced: true,
       minScale: 0.7,
@@ -2001,19 +2001,19 @@ function buildLarge(w, data) {
   const today = getToday(data)
   const rise = clean(today && today.sunrise) || '06:00'
   const set = clean(today && today.sunset) || '18:30'
-  addSymbol(sunRow, 'sunrise.fill', 9, COLORS.warm())
+  addSymbol(sunRow, 'sunrise.fill', 10, COLORS.warm())
   sunRow.addSpacer(3)
-  addText(sunRow, `日出 ${rise}`, { size: 9, color: COLORS.secondary(), monospaced: true })
+  addText(sunRow, `日出 ${rise}`, { size: 10, color: COLORS.secondary(), monospaced: true })
   sunRow.addSpacer(12)
-  addSymbol(sunRow, 'sunset.fill', 9, COLORS.violet())
+  addSymbol(sunRow, 'sunset.fill', 10, COLORS.violet())
   sunRow.addSpacer(3)
-  addText(sunRow, `日落 ${set}`, { size: 9, color: COLORS.secondary(), monospaced: true })
+  addText(sunRow, `日落 ${set}`, { size: 10, color: COLORS.secondary(), monospaced: true })
   sunRow.addSpacer()
   const life = data.life || {}
   const uv = clean(life.uv)
   const umb = clean(life.umbrella)
-  if (uv && uv !== '--') addText(sunRow, `UV ${uv.slice(0, 6)}`, { size: 8.5, color: COLORS.quiet(), minScale: 0.7 })
-  else if (umb && umb !== '--') addText(sunRow, umb.slice(0, 8), { size: 8.5, color: COLORS.quiet(), minScale: 0.7 })
+  if (uv && uv !== '--') addText(sunRow, `UV ${uv.slice(0, 6)}`, { size: 9.4, color: COLORS.quiet(), minScale: 0.75 })
+  else if (umb && umb !== '--') addText(sunRow, umb.slice(0, 8), { size: 9.4, color: COLORS.quiet(), minScale: 0.75 })
 
   w.addSpacer(8)
   addForecast(w, data, false)
@@ -2077,13 +2077,13 @@ function buildAccessory(data, family) {
           {
             type: 'text',
             text: `${clean(data.place)} · ${clean(data.now.text)} ${temp(data.now.temp)}`,
-            font: { size: 13, weight: 'semibold' },
+            font: { size: 14, weight: 'semibold' },
             maxLines: 1,
           },
           {
             type: 'text',
             text: `高 ${temp(day && day.tempMax)}  低 ${temp(day && day.tempMin)}  湿度 ${clean(data.now.humidity) || '—'}%`,
-            font: { size: 11 },
+            font: { size: 12 },
             maxLines: 1,
           },
         ],
