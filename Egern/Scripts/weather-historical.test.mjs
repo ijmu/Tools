@@ -228,6 +228,39 @@ test('sunrain：正常网络渲染 + 缓存复用 + 失败兜底', async () => {
   assert.ok(w3 && typeof w3 === 'object');
 });
 
+// ── 8a. 节气与节日倒数 ──────────────────────────────────────
+test('2026 年 24 节气日期与公开日历一致', async () => {
+  const { termSerial, TERM_NAMES } = await load('./weather-sunrain.js', 'termSerial, TERM_NAMES');
+  const expect = ['01-05','01-20','02-04','02-18','03-05','03-20','04-05','04-20','05-05','05-21','06-05','06-21',
+                  '07-07','07-23','08-07','08-23','09-07','09-23','10-08','10-23','11-07','11-22','12-07','12-22'];
+  TERM_NAMES.forEach((n, k) => {
+    const d = new Date(termSerial(2026, k)).toISOString().slice(5, 10);
+    assert.equal(d, expect[k], `${n} 应为 ${expect[k]}`);
+  });
+});
+
+test('节气求解与黄历兼容脚本逐年对拍（1900–2100）', async () => {
+  const { termSerial } = await load('./weather-sunrain.js', 'termSerial');
+  for (let y = 1900; y <= 2100; y++) for (let k = 0; k < 24; k++) {
+    assert.equal(termSerial(y, k), yiji.termSerial(y, k), `${y} 年第 ${k} 个节气`);
+  }
+});
+
+test('节日倒数：公历/农历/节气合并，同日节日优先，30 天内必有内容', async () => {
+  const { dateFestival } = await load('./weather-sunrain.js', 'dateFestival');
+  const mk = (iso) => ({ fetchedAt: iso + 'T00:00:00Z', today: { fxDate: iso } });
+  assert.equal(dateFestival(mk('2026-12-24')).festival, '距圣诞节 1天');
+  assert.equal(dateFestival(mk('2027-01-01')).festival, '今日元旦');
+  assert.equal(dateFestival(mk('2026-04-02')).festival, '距清明 3天');
+  assert.equal(dateFestival(mk('2026-09-23')).festival, '今日秋分');
+  // 春分与农历龙抬头同日：节日优先于节气
+  assert.equal(dateFestival(mk('2026-03-20')).festival, '今日龙抬头');
+  for (let d = 1; d <= 28; d++) {
+    const iso = `2026-01-${String(d).padStart(2, '0')}`;
+    assert.ok(dateFestival(mk(iso)).festival, `${iso} 应有倒数`);
+  }
+});
+
 // ── 8b. 大尺寸信息完整度与预警分级 ──────────────────────────
 test('sunrain 大尺寸：指标齐全、日出日落为真实值、红色预警走红', async () => {
   const warnBody = WX_INDEX_BODY + '\nvar alarmDZ={"w":[{"w13":"合肥市气象台发布暴雨黄色预警"},{"w13":"合肥市气象台发布暴雨红色预警"}]};';
