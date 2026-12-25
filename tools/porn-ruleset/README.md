@@ -3,7 +3,7 @@
 给 Egern 用的成人站点分流规则，每天自动重建，订阅地址：
 
 ```
-https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn.yaml        # 全量 ~49.6k
+https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn.yaml        # 全量 ~49.7k
 https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn-lite.yaml   # 精选 ~6.5k
 ```
 
@@ -56,8 +56,9 @@ https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn-lite.yaml   #
 python3 tools/porn-ruleset/build_porn.py --audit   # 见 --help，输出交集中的高排名域名
 ```
 
-当前状态：top 300k 交集 163 个，rank 20k 以内 16 个，全是成人站
+当前状态：rank 20k 以内只剩 16 个交集，全是成人站
 （pornhub / chaturbate / onlyfans / fc2 / dlsite / dmm.co.jp / ccbill…）。
+每次改动 `ALLOW`/`DENY`/守卫阈值后跑一次 `--audit`，看 `<- check` 标记的行即可。
 
 ## 本地跑
 

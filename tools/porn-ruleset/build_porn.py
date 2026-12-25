@@ -46,6 +46,12 @@ STEVENBLACK = "https://raw.githubusercontent.com/StevenBlack/hosts/master/altern
 PSL_URL = "https://publicsuffix.org/list/public_suffix_list.dat"
 MAJESTIC = "https://downloads.majestic.com/majestic_million.csv"
 GUARD_RANK = 20000          # a domain this popular is never accidentally adult
+GUARD_POPULAR = 300000      # ... and nobody hosts porn only on something this popular
+RESERVED_LABELS = {"asus", "home", "lan", "local", "internal", "corp", "router",
+                   "workgroup", "wpad", "localdomain", "localnet",
+                   # dns sidewalk / hosting panel leftovers
+                   "hostmaster", "cpcalendars", "cpanel", "webdisk", "whm",
+                   "autodiscover", "ns1", "ns2", "ftp", "mail"}
 
 # well-known adult properties that are popular enough to trip the ranking guard
 ADULT_MAJORS = {
@@ -106,11 +112,12 @@ ALLOW = {
     "taobao.com", "tmall.com", "alicdn.com", "jd.com", "360buyimg.com",
     "aliyun.com", "aliyuncs.com", "126.net", "163.com", "weibo.com", "sinaimg.cn",
     "xiaomi.com", "miui.com", "huawei.com", "hicloud.com", "vivo.com.cn",
-    # free hosting / UGC / image hosts / misc that appear in adult hosts files
-    # only because an adult subdomain lives there
+    # free hosting / UGC / image hosts / media that an adult hosts file carries
+    # as a bare domain only because an adult subdomain lives on it
     "box.sk", "rssing.com", "anonym.to", "mobypicture.com", "syosetu.com",
-    "fimfiction.net", "2chan.net", "inkbunny.net", "hentai-foundry.net",
-    "furaffinity.net", "newgrounds.com", "deviantart.com", "itch.io",
+    "newgrounds.com", "deviantart.com", "itch.io", "board.de", "sch.id",
+    "withlocals.com", "apserver.net", "directnic.com", "azurefd.net",
+    "edgecastcdn.net",
     "gumroad.com", "booth.pm", "quora.com", "vox.com", "disqus.com", "com.com",
     "app.link", "mail.ru", "seznam.cz", "sapo.pt", "allocine.fr", "kinopoisk.ru",
     "radikal.ru", "imgix.net", "postimage.org", "imagevenue.com", "imagebam.com",
@@ -318,7 +325,7 @@ def parse_plain(text):
 
 # ---------------------------------------------------------------- build
 
-def crawl(domains, psl, stats, trusted=None, guard=None):
+def crawl(domains, psl, stats, trusted=None, guard=None, popular=None):
     """validate, then collapse to the registrable domain ONLY when that domain
     is a confirmed adult site (trusted = curated set).
 
@@ -345,8 +352,15 @@ def crawl(domains, psl, stats, trusted=None, guard=None):
         if reg in DENY or reg.startswith(DENY_PREFIX):
             stats["drop_deny"] += 1
             continue
+        if RESERVED_LABELS.intersection(h.split(".")):
+            stats["drop_reserved"] += 1
+            continue
         if guard and reg in guard:
             stats["drop_popular"] += 1
+            continue
+        if (h != reg and popular and reg in popular
+                and (trusted is None or reg not in trusted)):
+            stats["drop_popular"] += 1      # adult subdomain on a popular site? no
             continue
         if reg != h and reg not in SHARED_HOSTS and (trusted is None or reg in trusted):
             kept.add(reg)        # whole site is adult -> one suffix rule covers it
@@ -539,7 +553,7 @@ def main():
 
     print("[1/6] sources")
     stats = dict(drop_invalid=0, drop_allow=0, drop_deny=0, drop_popular=0,
-                 drop_public_suffix=0, discovered=0)
+                 drop_reserved=0, drop_public_suffix=0, discovered=0)
     payloads = {}
 
     geo_text = fetch(GEOSITE).decode("utf-8", "ignore")
@@ -552,11 +566,11 @@ def main():
     sb_domains = parse_hosts(sb_text)
     print("  StevenBlack porn-only : %d" % len(sb_domains))
 
-    guard, ranks = set(), {}
+    guard, popular, ranks = set(), set(), {}
     try:
         import csv as _csv, io as _io
         maj = fetch(MAJESTIC, timeout=180).decode("utf-8", "ignore")
-        limit = 300000 if args.audit else GUARD_RANK
+        limit = GUARD_POPULAR
         for row in _csv.DictReader(_io.StringIO(maj)):
             try:
                 r = int(row["GlobalRank"])
@@ -568,7 +582,9 @@ def main():
             ranks[d] = r
             if r <= GUARD_RANK:
                 guard.add(d)
+            popular.add(d)
         guard -= ADULT_MAJORS
+        popular -= ADULT_MAJORS
         print("  majestic top %d      : %d domains" % (limit, len(ranks)))
     except Exception as e:  # noqa: BLE001
         print("  majestic guard skipped: %s" % e, file=sys.stderr)
@@ -582,8 +598,10 @@ def main():
         print("  porn.extra.txt        : %d" % len(extra))
 
     print("[2/6] normalise")
-    curated = crawl(geo_domains, psl, stats) | crawl(extra, psl, stats)
-    big = crawl(sb_domains, psl, stats, trusted=curated, guard=guard - curated)
+    curated = (crawl(geo_domains, psl, stats, popular=popular - ADULT_MAJORS)
+               | crawl(extra, psl, stats, popular=popular - ADULT_MAJORS))
+    big = crawl(sb_domains, psl, stats, trusted=curated,
+                guard=guard - curated, popular=popular - curated)
     print("  curated kept: %d   big kept: %d" % (len(curated), len(big)))
 
     if args.discover or args.deep:
