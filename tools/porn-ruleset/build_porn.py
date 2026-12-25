@@ -44,6 +44,18 @@ EXTRA_FILE = os.path.join(RULES_DIR, "porn.extra.txt")
 GEOSITE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-porn.yaml"
 STEVENBLACK = "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts"
 PSL_URL = "https://publicsuffix.org/list/public_suffix_list.dat"
+MAJESTIC = "https://downloads.majestic.com/majestic_million.csv"
+GUARD_RANK = 20000          # a domain this popular is never accidentally adult
+
+# well-known adult properties that are popular enough to trip the ranking guard
+ADULT_MAJORS = {
+    "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com",
+    "youporn.com", "chaturbate.com", "onlyfans.com", "fansly.com", "stripchat.com",
+    "bongacams.com", "livejasmin.com", "cam4.com", "camsoda.com", "myfreecams.com",
+    "spankbang.com", "beeg.com", "eporner.com", "txxx.com", "hqporner.com",
+    "xxx.com", "playboy.com", "adultfriendfinder.com", "fetlife.com",
+    "dlsite.com", "dmm.co.jp", "ccbill.com", "clips4sale.com", "fc2.com",
+}
 
 # ThePornDude is the largest hand-curated adult index; hall-of-fame carries
 # ~1.4k reviewed site entries in one page. Every entry sits in a
@@ -94,7 +106,42 @@ ALLOW = {
     "taobao.com", "tmall.com", "alicdn.com", "jd.com", "360buyimg.com",
     "aliyun.com", "aliyuncs.com", "126.net", "163.com", "weibo.com", "sinaimg.cn",
     "xiaomi.com", "miui.com", "huawei.com", "hicloud.com", "vivo.com.cn",
+    # free hosting / UGC / image hosts / misc that appear in adult hosts files
+    # only because an adult subdomain lives there
+    "box.sk", "rssing.com", "anonym.to", "mobypicture.com", "syosetu.com",
+    "fimfiction.net", "2chan.net", "inkbunny.net", "hentai-foundry.net",
+    "furaffinity.net", "newgrounds.com", "deviantart.com", "itch.io",
+    "gumroad.com", "booth.pm", "quora.com", "vox.com", "disqus.com", "com.com",
+    "app.link", "mail.ru", "seznam.cz", "sapo.pt", "allocine.fr", "kinopoisk.ru",
+    "radikal.ru", "imgix.net", "postimage.org", "imagevenue.com", "imagebam.com",
+    "imgbox.com", "fastpic.ru", "filefactory.com", "hidemyass.com", "extremetracking.com",
+    "gmpg.org", "startpagina.nl", "ekstrabladet.dk", "yandex.by", "yandex.ru",
+    "perezhilton.com", "maxim.com", "mandatory.com", "thechive.com", "xxlmag.com",
+    "zimbio.com", "ebaumsworld.com", "4chan.org", "refinery29.com", "softonic.com",
+    "b-cdn.net", "bunnycdn.com", "lanl.gov", "icrc.org",
 }
+
+# confirmed false positives: legit sites that some upstream list carries as a
+# bare domain (image hosts, free hosting, gossip/tech media, torrent trackers,
+# file hosts, betting, CDN). Re-audited against the Majestic top 300k.
+DENY = {
+    "b-cdn.net", "gumroad.com", "refinery29.com", "kinopoisk.ru", "radikal.ru",
+    "postimage.org", "newgrounds.com", "blog.jp", "livedoor.blog", "livedoor.biz",
+    "epizy.com", "box.sk", "rssing.com", "funpic.hu", "3x.ro", "al.ru", "jah.ne.jp",
+    "startpagina.nl", "gmpg.org", "ekstrabladet.dk", "yandex.by", "perezhilton.com",
+    "zimbio.com", "celebuzz.com", "xxlmag.com", "mandatory.com", "thechive.com",
+    "ebaumsworld.com", "i-am-bored.com", "laineygossip.com", "dlisted.com",
+    "thesuperficial.com", "extreme-dm.com", "extremetracking.com", "hidemyass.com",
+    "booth.pm", "syosetu.com", "melonbooks.co.jp", "filefactory.com", "filestube.com",
+    "openload.co", "yapfiles.ru", "pictoa.com", "imageban.ru", "imagetwist.com",
+    "imagevenue.com", "imagebam.com", "imgbox.com", "fastpic.ru", "mobypicture.com",
+    "findicons.com", "zerochan.net", "bwin.com", "10bet.com", "btc.com",
+    "freetour.com", "mixx.com", "smotri.com", "trahkino.me", "niadd.com",
+    "bato.to", "fanfox.net", "pixiv.me", "nyaa.si", "1337x.to", "chomikuj.pl",
+    "icmregistry.com", "dieoff.org", "aquoid.com", "xyzprinting.com",
+    "hyperinzerce.cz", "jewwatch.com", "new-akiba.com",
+}
+DENY_PREFIX = ("blogspot.",)
 
 # free-hosting / user-generated platforms: collapsing one subdomain up would
 # block the whole platform, so the full host is kept instead.
@@ -271,29 +318,40 @@ def parse_plain(text):
 
 # ---------------------------------------------------------------- build
 
-def crawl(domains, psl, stats):
-    """validate + collapse registrable domain + drop allow/public-suffix entries."""
+def crawl(domains, psl, stats, trusted=None, guard=None):
+    """validate, then collapse to the registrable domain ONLY when that domain
+    is a confirmed adult site (trusted = curated set).
+
+    Collapsing every host to its registrable domain is what quietly turns
+    'some-nsfw-blog.free.fr' into a rule for all of free.fr, so any host living
+    on a platform we have not confirmed as adult stays host-level.
+    """
     kept = set()
     for raw in domains:
         h = norm_host(raw)
         if not h:
             stats["drop_invalid"] += 1
             continue
-        if h in ALLOW or any(h.endswith("." + a) for a in ALLOW):
-            stats["drop_allow"] += 1
-            continue
         if h in ADULT_TLDS:
             kept.add(h)
-            continue
-        if h in SHARED_HOSTS:
-            stats["drop_shared_platform"] += 1
             continue
         if psl.is_public_suffix(h):
             stats["drop_public_suffix"] += 1
             continue
         reg = psl.registrable(h)
-        if reg in SHARED_HOSTS and reg != h:
-            kept.add(h)          # keep the exact blog host, not the platform
+        if reg in ALLOW or any(reg.endswith("." + a) for a in ALLOW):
+            stats["drop_allow"] += 1
+            continue
+        if reg in DENY or reg.startswith(DENY_PREFIX):
+            stats["drop_deny"] += 1
+            continue
+        if guard and reg in guard:
+            stats["drop_popular"] += 1
+            continue
+        if reg != h and reg not in SHARED_HOSTS and (trusted is None or reg in trusted):
+            kept.add(reg)        # whole site is adult -> one suffix rule covers it
+        elif reg != h:
+            kept.add(h)          # platform or unconfirmed -> keep the exact host
         else:
             kept.add(reg)
     return kept
@@ -475,11 +533,13 @@ def main():
     ap.add_argument("--deep", type=int, default=0, metavar="N",
                     help="also resolve N hall-of-fame shortlinks (implies --discover)")
     ap.add_argument("--full-only", action="store_true", help="skip the lite output")
+    ap.add_argument("--audit", action="store_true",
+                    help="cross-check the output against the Majestic top 300k")
     args = ap.parse_args()
 
     print("[1/6] sources")
-    stats = dict(drop_invalid=0, drop_allow=0, drop_public_suffix=0,
-                 drop_shared_platform=0, discovered=0)
+    stats = dict(drop_invalid=0, drop_allow=0, drop_deny=0, drop_popular=0,
+                 drop_public_suffix=0, discovered=0)
     payloads = {}
 
     geo_text = fetch(GEOSITE).decode("utf-8", "ignore")
@@ -492,6 +552,27 @@ def main():
     sb_domains = parse_hosts(sb_text)
     print("  StevenBlack porn-only : %d" % len(sb_domains))
 
+    guard, ranks = set(), {}
+    try:
+        import csv as _csv, io as _io
+        maj = fetch(MAJESTIC, timeout=180).decode("utf-8", "ignore")
+        limit = 300000 if args.audit else GUARD_RANK
+        for row in _csv.DictReader(_io.StringIO(maj)):
+            try:
+                r = int(row["GlobalRank"])
+            except (KeyError, ValueError):
+                continue
+            if r > limit:
+                break
+            d = row["Domain"].lower()
+            ranks[d] = r
+            if r <= GUARD_RANK:
+                guard.add(d)
+        guard -= ADULT_MAJORS
+        print("  majestic top %d      : %d domains" % (limit, len(ranks)))
+    except Exception as e:  # noqa: BLE001
+        print("  majestic guard skipped: %s" % e, file=sys.stderr)
+
     psl = PSL(fetch(PSL_URL).decode("utf-8", "ignore"))
     print("  public suffix list    : %d rules" % len(psl.rules))
 
@@ -502,7 +583,7 @@ def main():
 
     print("[2/6] normalise")
     curated = crawl(geo_domains, psl, stats) | crawl(extra, psl, stats)
-    big = crawl(sb_domains, psl, stats)
+    big = crawl(sb_domains, psl, stats, trusted=curated, guard=guard - curated)
     print("  curated kept: %d   big kept: %d" % (len(curated), len(big)))
 
     if args.discover or args.deep:
@@ -514,7 +595,7 @@ def main():
                 f.write("# domains discovered by tools/porn-ruleset/build_porn.py\n")
                 f.write("# review before trusting: delete anything that is not adult\n")
                 f.writelines("%s\n" % d for d in sorted(merged))
-            curated |= crawl(fresh, psl, stats)
+            curated |= crawl(fresh, psl, stats, trusted=curated)
             print("  new: %d (written to porn.extra.txt)" % len(fresh))
     else:
         print("[3/6] discovery (skipped)")
@@ -539,6 +620,18 @@ def main():
     if not args.full_only:
         size_lite = yaml_out(OUT_LITE, "Egern external rule set | Porn | lite", srcs, sorted(curated), geo_kw - {""})
         print("  %s  (%d entries, %.1f KiB)" % (OUT_LITE, len(curated), size_lite / 1024))
+
+    if args.audit and ranks:
+        hits = sorted((r, d) for d, r in ranks.items() if d in full)
+        hot = [d for r, d in hits if r <= GUARD_RANK]
+        print("[audit] overlap with majestic: %d, under rank %d: %d"
+              % (len(hits), GUARD_RANK, len(hot)))
+        for r, d in hits[:40]:
+            print("  %7d  %s%s" % (r, d, "" if r > GUARD_RANK else "   <- check"))
+        if ranks:
+            with open(os.path.join(os.environ.get("TMPDIR", "/tmp"), "porn-audit.txt"), "w") as f:
+                f.write("majestic overlap: %d (under %d: %d)\n" % (len(hits), GUARD_RANK, len(hot)))
+                f.writelines("%d\t%s\n" % (r, d) for r, d in hits)
 
     print("[6/6] verify")
     print("  porn.yaml      -> %d ok" % verify_yaml(OUT_FULL))

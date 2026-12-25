@@ -4,7 +4,7 @@
 # Sources:
 #   - MetaCubeX geosite category-porn  (6521 entries, sha256 d69d0e27227bd13d)
 #   - StevenBlack hosts porn-only  (76843 entries, sha256 837229aecef3baa4)
-#   - porn.extra.txt (discovery)  (19 entries, sha256 00d52ee36a9011d1)
+#   - porn.extra.txt (discovery)  (20 entries, sha256 0dcdd7677a5f616a)
 # Policy is set by the importing configuration (Egern.yaml -> policy: Porn).
 # Whitelist lives in the builder (ALLOW); shared platforms are kept host-level.
 no_resolve: true
@@ -19,7 +19,6 @@ domain_suffix_set:
   - 101boyvideos.com
   - 101tubeporn.com
   - 101xxx.xyz
-  - 10bet.com
   - 10c10qoo.one
   - 10musume.com
   - 110xnxx.com
@@ -480,7 +479,6 @@ domain_suffix_set:
   - ajsjx.com
   - akiba-online.com
   - akthelp.com
-  - al.ru
   - albagals.com
   - albastudio.co
   - alhs.link
@@ -790,7 +788,6 @@ domain_suffix_set:
   - ayshdee.xyz
   - aziani.com
   - aznude.com
-  - b-cdn.net
   - b-eroland.net
   - b3boos.com
   - b6b33.com
@@ -1004,11 +1001,9 @@ domain_suffix_set:
   - blacksonblondes.com
   - blacktowhite.net
   - blaoshi.cc
-  - blog.jp
   - bloggrowup.com
   - blogism.jp
   - blogo.jp
-  - blogspot.co.id
   - blogterest.net
   - blowjobit.com
   - blowjobqueens.net
@@ -1118,7 +1113,6 @@ domain_suffix_set:
   - bustyoldsluts.com
   - bustysammieblack.com
   - buzzav.com
-  - bwin.com
   - bygpp1207.world
   - byjav.me
   - byjhd.com
@@ -1654,7 +1648,6 @@ domain_suffix_set:
   - enjoyfuck.com
   - entensity.net
   - epikporn.com
-  - epizy.com
   - eporner.com
   - erito.com
   - ero-anime.net
@@ -1802,7 +1795,6 @@ domain_suffix_set:
   - famousnudes.com
   - famouspornstars.com
   - fanaken.com
-  - fanfox.net
   - fangsung.com
   - fanhaodian.com
   - fanhowab.buzz
@@ -1901,7 +1893,6 @@ domain_suffix_set:
   - filmporno.it
   - filmsexeporno.com
   - filtercams.com
-  - fimfiction.net
   - findasians.live
   - findbare.com
   - findcams.live
@@ -2066,7 +2057,6 @@ domain_suffix_set:
   - funshemale.com
   - fuq.com
   - fuqqt.com
-  - furaffinity.net
   - furrypornvideos.com
   - furuke.com
   - fuskator.com
@@ -2268,7 +2258,6 @@ domain_suffix_set:
   - gt536.top
   - guaranitermal.com
   - guifw.xyz
-  - gumroad.com
   - guochantube.com
   - guochanw.life
   - guruofporn.com
@@ -3374,8 +3363,6 @@ domain_suffix_set:
   - littlesexdolls.com
   - liuhefabu.club
   - livecamclips.com
-  - livedoor.biz
-  - livedoor.blog
   - livehdcams.com
   - livejasmin.com
   - livejasminbabes.net
@@ -3573,7 +3560,6 @@ domain_suffix_set:
   - meguso.com
   - meilleurpornos.com
   - meitula.net
-  - melonbooks.co.jp
   - melonstube.com
   - meme111.com
   - men.com
@@ -3869,13 +3855,11 @@ domain_suffix_set:
   - netvideogirls.com
   - netxh.blog
   - neuerporno.com
-  - new-akiba.com
   - new-jero.net
   - new-redtube.com
   - new3dcomics.com
   - newbienudes.com
   - newbrazz.com
-  - newgrounds.com
   - newhentai.org
   - newhtbook.com
   - newlineporn.com
@@ -4005,7 +3989,6 @@ domain_suffix_set:
   - nuuporn.com
   - nuvid.com
   - nwxs8.com
-  - nyaa.si
   - nyahentai.re
   - nym97.net
   - obutsumania.com
@@ -4176,7 +4159,6 @@ domain_suffix_set:
   - pickinguppussy.com
   - picpost.com
   - pics.vc
-  - pictoa.com
   - pictocum.com
   - pigav.com
   - pikabu.monster
@@ -4777,7 +4759,6 @@ domain_suffix_set:
   - rs1024.com
   - rs2022.com
   - rspao.com
-  - rssing.com
   - rubpage.com
   - rude.com
   - rukoebxx.com
@@ -5323,7 +5304,6 @@ domain_suffix_set:
   - sybj91.one
   - sybjav.online
   - syfor.click
-  - syosetu.com
   - syzbj36.xyz
   - szexvideo.top
   - t66y.com
@@ -6479,7 +6459,6 @@ domain_suffix_set:
   - zctb.buzz
   - zeenite.com
   - zen8ok.xyz
-  - zerochan.net
   - zettai-ero.com
   - zh99.net
   - zhaimankan.com

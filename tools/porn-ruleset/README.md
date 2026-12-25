@@ -32,13 +32,32 @@ https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn-lite.yaml   #
 ## 清洗规则
 
 - 统一小写 / IDN→punycode / 去 `www.` / 去尾点。
-- PSL 折叠到注册域（`a.pornhub.com` → `pornhub.com`）；
-  但 `tumblr.com`、`blogspot.com`、`github.io`、`fc2.com` 这类共享平台保留主机级，绝不整站拦。
-- 丢弃公共后缀本身（`co.uk`、`com.br`…），保留成人专属 TLD：`porn/porno/xxx/sex/sexy/adult/cam/tube/wtf`。
+- **只对确认成人站折叠注册域**：`a.pornhub.com` → `pornhub.com`；宿主不在 geosite 精选里的
+  （`x.free.fr`、`y.tripod.com`、`z.quora.com` 这类）**保留主机级**，绝不把整个平台拦掉。
+  这是精度上最重要的一条。
+- 丢弃公共后缀本身（`co.uk`、`com.br`…），保留成人专属 TLD：`porn/porno/xxx/sex/sexy/adult/cam/tube/wtf`
+  ——`xxx` 这一条就把全 TLD 的站收了，所以列表里再出现 `rule34.xxx` 之类不必单列。
 - `ALLOW` 白名单：CDN（cloudflare/akamai/cloudfront/jsdelivr…）、大厂（google/apple/microsoft…）、
-  支付（paypal/stripe/alipay…）、国内（qq/baidu/bilibili/taobao…）。命中或为其子域一律丢弃。
+  支付（paypal/stripe/alipay…）、国内（qq/baidu/bilibili/taobao…）、免费建站/图床
+  （free.fr/tripod/angelfire/blogspot/mail.ru/…) 命中或为其子域一律丢弃。
+- `DENY` 人工判定表：被上游误收的正经站（gumroad、newgrounds、imagevenue、nyaa.si…），
+  再出现即丢弃，不需要每次重打。
+- **流量守卫**：Majestic 百万榜前 20k 的域名，除非在 geosite 精选或 `ADULT_MAJORS` 里，
+  一律判定为误收丢弃——正经大站不会整站是成人站。一次拦住 `b-cdn.net`、`quora.com`、
+  `deviantart.com` 这类崩塌式误伤。
 - 丢弃跟踪/广告主机（`targeting`/`analytics`/`adserver`…）和站方自家域名。
 - 后缀去重：`a.b.com` 与 `b.com` 同时存在时只留 `b.com`。
+
+## 精度自查
+
+拿 Majestic top 300k 和产物对撞，前 20k 的交集应当只剩真成人站：
+
+```sh
+python3 tools/porn-ruleset/build_porn.py --audit   # 见 --help，输出交集中的高排名域名
+```
+
+当前状态：top 300k 交集 163 个，rank 20k 以内 16 个，全是成人站
+（pornhub / chaturbate / onlyfans / fc2 / dlsite / dmm.co.jp / ccbill…）。
 
 ## 本地跑
 
