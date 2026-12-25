@@ -1,0 +1,21 @@
+# domains discovered by tools/porn-ruleset/build_porn.py
+# review before trusting: delete anything that is not adult
+blackisbetter.com
+dubaiescorts.one
+escortguide.co.uk
+escortify.com.au
+gasm.com
+hentaidude.pro
+hornyfap.tv
+hornyleak.tv
+leakgallery.com
+myspicyvanilla.com
+notfans.com
+porndudelive.com
+pornhoarder.st
+rubpage.com
+shareanynudes.com
+simpcity.cr
+slext1.com
+spoiltheprincess.com
+wowow.ai

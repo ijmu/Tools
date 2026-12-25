@@ -1,0 +1,54 @@
+name: porn rule set
+
+on:
+  schedule:
+    - cron: '20 19 * * *'        # 03:20 Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      deep:
+        description: 'hall-of-fame shortlinks to resolve (0 = front page only)'
+        required: false
+        default: '250'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: porn-ruleset
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: build
+        run: |
+          if [ -n "${{ github.event.inputs.deep }}" ]; then
+            DEEP="${{ github.event.inputs.deep }}"
+          elif [ "$(date -u +%u)" = "7" ]; then
+            DEEP=250                 # sundays: one slice of the hall of fame
+          else
+            DEEP=0                   # weekdays: upstream refresh + front page
+          fi
+          echo "deep=$DEEP"
+          python3 tools/porn-ruleset/build_porn.py --discover --deep "$DEEP"
+
+      - name: commit
+        run: |
+          git add Egern/Rules/porn.yaml Egern/Rules/porn-lite.yaml
+          [ -f Egern/Rules/porn.extra.txt ] && git add Egern/Rules/porn.extra.txt
+          if git diff --cached --quiet; then
+            echo 'rule set unchanged'
+            exit 0
+          fi
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(porn): refresh rule set $(date -u +%F)"
+          git push
