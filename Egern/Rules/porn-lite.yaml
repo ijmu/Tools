@@ -4,7 +4,7 @@
 # Sources:
 #   - MetaCubeX geosite category-porn  (6521 entries, sha256 d69d0e27227bd13d)
 #   - StevenBlack hosts porn-only  (76843 entries, sha256 837229aecef3baa4)
-#   - porn.extra.txt (discovery)  (0 entries, sha256 4f53cda18c2baa0c)
+#   - porn.extra.txt (discovery)  (19 entries, sha256 00d52ee36a9011d1)
 # Policy is set by the importing configuration (Egern.yaml -> policy: Porn).
 # Whitelist lives in the builder (ALLOW); shared platforms are kept host-level.
 no_resolve: true
@@ -2514,6 +2514,7 @@ domain_suffix_set:
   - hentaizilla.com
   - hentaizz.net
   - henti-night.com
+  - herbicepscam.com
   - hereistheporn.com
   - herexxx.com
   - hernudepics.com
