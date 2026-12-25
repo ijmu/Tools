@@ -42,7 +42,7 @@ jobs:
 
       - name: commit
         run: |
-          git add Egern/Rules/porn.yaml Egern/Rules/porn-lite.yaml
+          git add Egern/Rules/porn.yaml Egern/Rules/porn-full.yaml
           [ -f Egern/Rules/porn.extra.txt ] && git add Egern/Rules/porn.extra.txt
           if git diff --cached --quiet; then
             echo 'rule set unchanged'

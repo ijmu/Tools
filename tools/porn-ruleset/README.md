@@ -1,24 +1,35 @@
 # porn 规则集生成器
 
-给 Egern 用的成人站点分流规则，每天自动重建，订阅地址：
+给 Egern 用的成人站点分流规则，每天自动重建。两条线：
 
 ```
-https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn.yaml        # 全量 ~49.7k
-https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn-lite.yaml   # 精选 ~6.5k
+Egern/Rules/porn.yaml         精选，约 540 条，配置里引用的就是它
+Egern/Rules/porn-full.yaml    全量，约 49.7k 条，不挂配置，需要时自己换路径
 ```
 
-`Egern.yaml` 里已经挂好了全量那条，policy 走 `Porn` 策略组（REJECT / JP / PROXY / Sub 可选），
-`update_interval: 86400`。想换成精简版只改路径，想直接拦就选 REJECT。
+## 精选怎么来的
 
-## 数据来源
+`tools/porn-ruleset/curated.txt` 一行一个**总域名**（pornhub.com / txvlog.com / jable.tv…），
+构建时自动补齐同品牌的其它域名：
+
+- 同词换 TLD：`jable.tv` → `jable.one` / `jable.org`；`madou.club` → `madou.tv` / `madou.la` / `madou.biz`
+- 伪装后缀：`redtube.zone`、`thothub.ch`、`xvideos.ru`、`chaturbate.careers` 这类镜像域名
+- 百万榜里有流量的兄弟站：`missav.to`、`sextb.best`、`simpcity.fans`
+
+所以镜像不用手抄，全量表每天更新后自动跟进；手写的只有品牌本身。
+每个品牌最多并进来 40 条，含连字符的仿冒长串（`18-xvideos.com`、`https-nhentai.ru`）不进。
+
+改精选 = 改 `curated.txt`，删行即删品牌，加行第二天自动带出它的一串域名。
+
+## 全量怎么来的
 
 | 源 | 量级 | 说明 |
 | --- | --- | --- |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) `geosite/category-porn` | ~6.5k | 社区维护的精选站，日更。构成 lite 版 |
-| [StevenBlack/hosts](https://github.com/StevenBlack/hosts) `porn-only` | ~77k | 合并多个 hosts 黑名单，跟进小站/新站 |
-| 自建于 `porn.extra.txt` | 变动 | 发现通道产出，见下 |
+| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) `geosite/category-porn` | ~6.5k | 社区维护，日更 |
+| [StevenBlack/hosts](https://github.com/StevenBlack/hosts) `porn-only` | ~77k | 合并多个 hosts 黑名单 |
+| 自建于 `porn.extra.txt` | 变动 | 发现通道产出 |
 
-两个上游都只做「域名 → 域名」，不解析、不探活。
+全量是精选的上游池子：精选里的镜像就是从这 49.7k 条里挑的。
 
 ## 发现通道（自动搜集新站）
 
@@ -26,57 +37,39 @@ https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn-lite.yaml   #
 2. **hall of fame**：约 1.4k 条按周切片（`--deep 250`，seed 取 ISO 周数），
    每条走一次 `pdude.link/<slug>` 301 拿到真实域名，六周左右覆盖全表。
 
-新域名只进 `Egern/Rules/porn.extra.txt`，逐行可读、可删——committed 后再合并进构建，
-所以任何误伤都能手动清掉并且不会在下一次构建里复活（除非上游列表再次收录）。
+进的是 `porn.extra.txt`（逐行可读可删），再合并进全量表。
 
-## 清洗规则
+## 清洗规则（全量侧）
 
 - 统一小写 / IDN→punycode / 去 `www.` / 去尾点。
 - **只对确认成人站折叠注册域**：`a.pornhub.com` → `pornhub.com`；宿主不在 geosite 精选里的
   （`x.free.fr`、`y.tripod.com`、`z.quora.com` 这类）**保留主机级**，绝不把整个平台拦掉。
-  这是精度上最重要的一条。
-- 丢弃公共后缀本身（`co.uk`、`com.br`…），保留成人专属 TLD：`porn/porno/xxx/sex/sexy/adult/cam/tube/wtf`
-  ——`xxx` 这一条就把全 TLD 的站收了，所以列表里再出现 `rule34.xxx` 之类不必单列。
-- `ALLOW` 白名单：CDN（cloudflare/akamai/cloudfront/jsdelivr…）、大厂（google/apple/microsoft…）、
-  支付（paypal/stripe/alipay…）、国内（qq/baidu/bilibili/taobao…）、免费建站/图床
-  （free.fr/tripod/angelfire/blogspot/mail.ru/…) 命中或为其子域一律丢弃。
-- `DENY` 人工判定表：被上游误收的正经站（gumroad、newgrounds、imagevenue、nyaa.si…），
-  再出现即丢弃，不需要每次重打。
-- **流量守卫**：Majestic 百万榜前 20k 的域名，除非在 geosite 精选或 `ADULT_MAJORS` 里，
-  一律判定为误收丢弃——正经大站不会整站是成人站。一次拦住 `b-cdn.net`、`quora.com`、
-  `deviantart.com` 这类崩塌式误伤。
-- 丢弃跟踪/广告主机（`targeting`/`analytics`/`adserver`…）和站方自家域名。
-- 后缀去重：`a.b.com` 与 `b.com` 同时存在时只留 `b.com`。
-
-## 精度自查
-
-拿 Majestic top 300k 和产物对撞，前 20k 的交集应当只剩真成人站：
-
-```sh
-python3 tools/porn-ruleset/build_porn.py --audit   # 见 --help，输出交集中的高排名域名
-```
-
-当前状态：rank 20k 以内只剩 16 个交集，全是成人站
-（pornhub / chaturbate / onlyfans / fc2 / dlsite / dmm.co.jp / ccbill…）。
-每次改动 `ALLOW`/`DENY`/守卫阈值后跑一次 `--audit`，看 `<- check` 标记的行即可。
+- 丢弃公共后缀本身，保留成人专属 TLD：`porn/porno/xxx/sex/sexy/adult/cam/tube/wtf`
+  ——`xxx` 这一条就把全 TLD 收了。
+- `ALLOW` 白名单：CDN、大厂、支付、国内站、免费建站/图床，命中或为其子域一律丢弃。
+- `DENY` 人工判定表：被上游误收的正经站（gumroad、newgrounds、imagevenue、nyaa.si…）。
+- **两级流量守卫**：Majestic 前 20k 的域名一票否决（除非精选或 `ADULT_MAJORS`）；
+  主机级条目挂在 top 30 万站上的也丢。
+- `RESERVED_LABELS`：`*.asus`、`*.home`、`hostmaster.*`、`cpanel.*` 这类 DNS/路由残留直接丢。
 
 ## 本地跑
 
 ```sh
-python3 tools/porn-ruleset/build_porn.py              # 只用两个上游
+python3 tools/porn-ruleset/build_porn.py              # 出精选 + 全量
 python3 tools/porn-ruleset/build_porn.py --discover   # 加首页发现
 python3 tools/porn-ruleset/build_porn.py --deep 250   # 加名人堂切片（约 1 分钟）
-python3 tools/porn-ruleset/build_porn.py --full-only  # 不出 lite
+python3 tools/porn-ruleset/build_porn.py --audit      # 对撞 Majestic top 300k 查误伤
 ```
 
-纯标准库，无依赖。写完会回读自检（格式、重复、数量），自检不过直接非零退出，CI 不会提交坏文件。
+纯标准库，无依赖。写完回读自检（格式、重复、数量），自检不过非零退出，CI 不会提交坏文件。
 
 ## 自动更新
 
-`.github/workflows/porn-ruleset.yml`：每天 19:20 UTC（北京 03:20）跑一次，
-周日额外解析 250 条名人堂短链；有 diff 才 commit，消息 `chore(porn): refresh rule set YYYY-MM-DD`。
+`.github/workflows/porn-ruleset.yml`：每天 19:20 UTC（北京 03:20），周日额外解析 250 条名人堂短链；
+有 diff 才 commit，消息 `chore(porn): refresh rule set YYYY-MM-DD`。
 
-## 加白名单 / 排除某个站
+## 精度基线
 
-改 `build_porn.py` 顶部的 `ALLOW`（整站不拦）或 `HOUSE_HOSTS`（站方基础设施），
-或者直接在 `porn.extra.txt` 里删掉那一行。改完本地跑一次看数量，再 commit。
+Majestic top 300k 对撞，rank 20k 以内只剩 16 个交集，全是成人站
+（pornhub / chaturbate / onlyfans / fc2 / dlsite / dmm.co.jp / ccbill…）。
+改 `ALLOW`/`DENY`/守卫阈值后跑一次 `--audit`，看 `<- check` 标记的行即可。

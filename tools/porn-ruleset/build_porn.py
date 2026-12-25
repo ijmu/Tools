@@ -37,8 +37,9 @@ UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) porn-ruleset-builder/1.0 (
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RULES_DIR = os.path.join(ROOT, "Egern", "Rules")
-OUT_FULL = os.path.join(RULES_DIR, "porn.yaml")
-OUT_LITE = os.path.join(RULES_DIR, "porn-lite.yaml")
+OUT_MAIN = os.path.join(RULES_DIR, "porn.yaml")          # 精选，配置里引用的就是它
+OUT_FULL = os.path.join(RULES_DIR, "porn-full.yaml")     # 全量，备用不挂配置
+CURATED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "curated.txt")
 EXTRA_FILE = os.path.join(RULES_DIR, "porn.extra.txt")
 
 GEOSITE = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-porn.yaml"
@@ -513,6 +514,40 @@ def discover(known, psl, stats, deep=0):
     return fresh
 
 
+def load_curated():
+    """手写精选清单：一行一个域名，# 后面是注释。"""
+    if not os.path.exists(CURATED_FILE):
+        return set()
+    out = set()
+    with open(CURATED_FILE, encoding="utf-8") as f:
+        for line in f:
+            d = norm_host(line.split("#")[0].strip())
+            if d:
+                out.add(d)
+    return out
+
+
+def brand_alternates(hand, full, ranks, min_token=5, per_brand=40):
+    """同一品牌的其它域名：同词换 TLD（jable.one / jable.org）或百万榜里有流量的兄弟站。
+    这就是所谓「总域名 + 其它域名」，不用手抄镜像。仿冒长串（含连字符）不进。"""
+    tokens = {d.split(".")[0] for d in hand if len(d.split(".")[0]) >= min_token}
+    per = {}
+    out = set()
+    for d in sorted(full):
+        if d in hand:
+            continue
+        t = d.split(".")[0]
+        if t not in tokens or "-" in d:
+            continue
+        if d.count(".") != 1 and d not in ranks:
+            continue
+        if per.get(t, 0) >= per_brand:
+            continue
+        per[t] = per.get(t, 0) + 1
+        out.add(d)
+    return out
+
+
 def verify_yaml(path):
     """read the file back, make sure Egern will not choke on it."""
     domains, mode = [], None
@@ -546,7 +581,6 @@ def main():
                     help="harvest the curated index front page for new domains")
     ap.add_argument("--deep", type=int, default=0, metavar="N",
                     help="also resolve N hall-of-fame shortlinks (implies --discover)")
-    ap.add_argument("--full-only", action="store_true", help="skip the lite output")
     ap.add_argument("--audit", action="store_true",
                     help="cross-check the output against the Majestic top 300k")
     args = ap.parse_args()
@@ -621,7 +655,10 @@ def main():
     print("[4/6] merge + collapse")
     curated = collapse_ancestors(curated)
     full = collapse_ancestors(curated | big)
-    print("  lite: %d   full: %d" % (len(curated), len(full)))
+    hand = load_curated()
+    picked = collapse_ancestors(hand | brand_alternates(hand, full, ranks))
+    print("  curated %d (hand %d + alternates %d)   full %d"
+          % (len(picked), len(hand), len(picked) - len(hand), len(full)))
 
     srcs = [
         ("MetaCubeX geosite category-porn", {"count": len(geo_domains),
@@ -633,11 +670,12 @@ def main():
     ]
 
     print("[5/6] write")
-    size_full = yaml_out(OUT_FULL, "Egern external rule set | Porn | full", srcs, sorted(full), geo_kw - {""})
+    size_main = yaml_out(OUT_MAIN, "Egern external rule set | Porn | curated", srcs,
+                         sorted(picked), geo_kw - {""})
+    print("  %s  (%d entries, %.1f KiB)" % (OUT_MAIN, len(picked), size_main / 1024))
+    size_full = yaml_out(OUT_FULL, "Egern external rule set | Porn | full", srcs,
+                         sorted(full), geo_kw - {""})
     print("  %s  (%d entries, %.1f KiB)" % (OUT_FULL, len(full), size_full / 1024))
-    if not args.full_only:
-        size_lite = yaml_out(OUT_LITE, "Egern external rule set | Porn | lite", srcs, sorted(curated), geo_kw - {""})
-        print("  %s  (%d entries, %.1f KiB)" % (OUT_LITE, len(curated), size_lite / 1024))
 
     if args.audit and ranks:
         hits = sorted((r, d) for d, r in ranks.items() if d in full)
@@ -652,9 +690,8 @@ def main():
                 f.writelines("%d\t%s\n" % (r, d) for r, d in hits)
 
     print("[6/6] verify")
-    print("  porn.yaml      -> %d ok" % verify_yaml(OUT_FULL))
-    if not args.full_only:
-        print("  porn-lite.yaml -> %d ok" % verify_yaml(OUT_LITE))
+    print("  porn.yaml      -> %d ok" % verify_yaml(OUT_MAIN))
+    print("  porn-full.yaml -> %d ok" % verify_yaml(OUT_FULL))
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
 
