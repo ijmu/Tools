@@ -1,0 +1,328 @@
+# Reka 原生配置（参照 Egern/Egern.yaml 的策略组与分流顺序移植）
+# URL: https://raw.githubusercontent.com/ijmu/Tools/main/Reka/Reka.yaml
+#
+# 使用方法：
+# 1. 先在 Reka 里添加订阅，再导入本文件。
+# 2. 打开本配置的 Visual Editor > External Nodes，勾选订阅并保存；
+#    下方 include-all 策略组会自动收集、过滤订阅节点，订阅更新后自动跟随。
+#    因此本文件不写死订阅地址（与 Egern 模板的「订阅地址」占位等价且更安全）。
+# 3. Tailscale：先在 Tools > Tailscale 登录 default 实例并开启
+#    Allow Profile Outbound Access，下方 Magpie 出站才可用；不用可删该段。
+#
+# 与 Egern 的差异（客户端能力不同，非遗漏）：
+# - Egern 的 SSID 规则（Office Wi-Fi / MLGS_5G 直连）Reka 无等价写法，未移植。
+# - Egern 的 Modules/Widgets（去广告、天气、小六壬等）未移植，需要时在
+#   Reka 的 Modules 里单独添加；本文件只移植分流主体，与 Surge/Loon/QuanX 模板口径一致。
+# - Egern 格式的远程规则集（Apple/Google/Twitter/Telegram/TikTok/PayPal/China/Porn）
+#   改用 Reka 内置 GEOSITE 分类，避免引用不兼容的 Egern YAML。
+schema-version: 1
+
+routing:
+  mode: rule
+  global: proxy
+  block-quic: proxy
+  udp-fallback: reject
+
+sniff:
+  enabled: true
+  override-destination: true
+  protocols: [http, tls, quic]
+  skip-domains:
+    - Mijia Cloud
+    - +.apple.com
+    - +.icloud.com
+
+dns:
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  ipv6: false
+  use-system-hosts: true
+  respect-rules: true
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  proxy-server-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  nameserver:
+    - https://1.1.1.1/dns-query#proxy
+    - https://8.8.8.8/dns-query#proxy
+  nameserver-policy:
+    - pattern: geosite:cn
+      servers:
+        - https://dns.alidns.com/dns-query
+        - https://doh.pub/dns-query
+    - pattern: geosite:private
+      servers:
+        - https://dns.alidns.com/dns-query
+        - https://doh.pub/dns-query
+  fake-ip-filter:
+    - +.lan
+    - +.local
+    - +.localdomain
+    - +.home.arpa
+    - +.msftconnecttest.com
+    - +.msftncsi.com
+    - time.*.com
+    - time.*.gov
+    - time.*.apple.com
+    - ntp.*.com
+    - +.pool.ntp.org
+    - stun.*.*
+    - stun.*.*.*
+    - +.stun.*.*
+    - +.stun.*.*.*
+    - +.stun.*.*.*.*
+    - localhost.ptlogin2.qq.com
+    - +.music.163.com
+    - +.126.net
+    - +.srv.nintendo.net
+    - +.stun.playstation.net
+    - xbox.*.microsoft.com
+    - +.xboxlive.com
+    - +.battlenet.com.cn
+    - +.wotgame.cn
+    - +.wggames.cn
+    - +.wowsgame.cn
+    - +.wargaming.net
+
+outbounds:
+  - id: magpie
+    name: Magpie
+    type: tailscale
+    instance: default
+    udp: true
+
+# 策略组与 Egern 一一对应：Sub / Auto / PROXY / Apple / AIGC / Crypto /
+# Google / Media / PayPal / Porn / TikTok / HK / US / TW / JP / SG / UK / DE / PH / TR / NG
+# Egern 的 smart 组在 Reka 同样用 smart（注意 smart 组不写 interval/tolerance）。
+groups:
+  - id: sub
+    name: Sub
+    type: select
+    include-all: true
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+
+  - id: auto
+    name: Auto
+    type: smart
+    hidden: true
+    include-all: true
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: proxy
+    name: PROXY
+    type: select
+    members: [auto, hk, us, tw, jp, sub]
+
+  - id: apple
+    name: Apple
+    type: select
+    members: [direct, proxy, sub]
+
+  - id: aigc
+    name: AIGC
+    type: select
+    members: [us, jp, sg]
+
+  - id: crypto
+    name: Crypto
+    type: select
+    members: [tw, jp, sg]
+
+  - id: google
+    name: Google
+    type: select
+    members: [proxy, hk, us, sub]
+
+  - id: media
+    name: Media
+    type: select
+    members: [proxy, hk, us, jp, sub]
+
+  - id: paypal
+    name: PayPal
+    type: select
+    members: [direct, hk, us, uk, de]
+
+  - id: porn
+    name: Porn
+    type: select
+    members: [reject, jp, proxy, sub]
+
+  - id: tiktok
+    name: TikTok
+    type: select
+    members: [us]
+
+  - id: hk
+    name: HK
+    type: smart
+    hidden: true
+    region: HK
+    include-all: true
+    filter: '(?i)🇭🇰|香港|Hong Kong|HongKong|\bHK\b|\bHKG\b|hong'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: us
+    name: US
+    type: smart
+    hidden: true
+    region: US
+    include-all: true
+    filter: '(?i)🇺🇸|美国|United States|UnitedStates|\bUS\b|\bUSA\b|america|states|美'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: tw
+    name: TW
+    type: smart
+    hidden: true
+    region: TW
+    include-all: true
+    filter: '(?i)🇹🇼|台湾|Taiwan|TaiWan|\bTW\b|\bTWN\b|\bTPE\b|taiwan|台北'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: jp
+    name: JP
+    type: smart
+    hidden: true
+    region: JP
+    include-all: true
+    filter: '(?i)🇯🇵|日本|Japan|\bJP\b|\bJPN\b|\bNRT\b|\bHND\b|\bKIX\b|tokyo|osaka|东京|大阪'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: sg
+    name: SG
+    type: smart
+    hidden: true
+    region: SG
+    include-all: true
+    filter: '(?i)🇸🇬|新加坡|Singapore|\bSG\b|\bSGP\b|\bSIN\b|singapore|狮城'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: uk
+    name: UK
+    type: smart
+    hidden: true
+    region: GB
+    include-all: true
+    filter: '(?i)🇬🇧|英国|United Kingdom|UnitedKingdom|\bUK\b|\bGBR\b|britain|kingdom|london|伦敦'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: de
+    name: DE
+    type: smart
+    hidden: true
+    region: DE
+    include-all: true
+    filter: '(?i)🇩🇪|德国|Germany|\bDE\b|\bDEU\b|german|frankfurt|法兰克福|柏林'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: ph
+    name: PH
+    type: smart
+    hidden: true
+    region: PH
+    include-all: true
+    filter: '(?i)🇵🇭|菲律宾|Philippines|\bPH\b|\bPHL\b|philippin|manila|马尼拉'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: tr
+    name: TR
+    type: smart
+    hidden: true
+    region: TR
+    include-all: true
+    filter: '(?i)🇹🇷|土耳其|Turkey|\bTR\b|\bTUR\b|turk|istanbul|伊斯坦布尔'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+  - id: ng
+    name: NG
+    type: smart
+    hidden: true
+    region: NG
+    include-all: true
+    filter: '(?i)🇳🇬|尼日利亚|Nigeria|\bNG\b|\bNGA\b|nigeria|lagos|拉各斯'
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    url: https://www.gstatic.com/generate_204
+
+# 远程规则集：只引用 Surge 经典格式 .list（Reka 以 classical/surge 解析），
+# 与 Egern 模板引用的同一批上游保持一致。
+rule-sets:
+  douyin: classical, surge, https://cdn.jsdelivr.net/gh/deli99886-glitch/egern-douyin@main/douyin-cn-direct.list, 86400
+  ai-cn: classical, surge, https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/surge/cn.list, 86400
+  ai-Muse: classical, surge, https://raw.githubusercontent.com/lixi333/muse-rules/main/MuseAI-merged.list, 86400
+  ai-global: classical, surge, https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/surge/global.list, 86400
+  crypto-exchanges: classical, surge, https://raw.githubusercontent.com/carlleilzj/surge-crypto-rules/main/rules/CryptoExchanges.list, 86400
+  crypto-tools: classical, surge, https://raw.githubusercontent.com/carlleilzj/surge-crypto-rules/main/rules/CryptoTools.list, 86400
+  wise: classical, surge, https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Wise.list, 86400
+  ifast: classical, surge, https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/iFast.list, 86400
+  maya: classical, surge, https://raw.githubusercontent.com/LeiyuG/Surge/main/rules/Maya.list, 86400
+
+# 规则顺序与 Egern/Egern.yaml 一致（SSID 规则除外，见文件头说明）。
+rules:
+  # Tailscale 直连（对应 Egern 的 Tailscale-Direct 规则集）
+  - DOMAIN-SUFFIX, ts.net, direct
+  - DOMAIN-SUFFIX, tailscale.com, direct
+  - IP-CIDR, 100.64.0.0/10, direct, no-resolve
+  # 反诈 / 跳过农行 VPN 检测
+  - DOMAIN-KEYWORD, 96110, reject, pre-matching
+  - DOMAIN-SUFFIX, gjfzpt.cn, reject, pre-matching
+  - DOMAIN, msmp.abchina.com.cn, reject, pre-matching
+  # 自用直连（对应 Egern/Rules/Direct_Own.yaml，内联以免引用 Egern 格式）
+  - DOMAIN-SUFFIX, egernlicense.com, direct
+  - DOMAIN-SUFFIX, surge-activation.com, direct
+  - DOMAIN-SUFFIX, cdn.jsdelivr.net, direct
+  - DOMAIN-SUFFIX, rilipro.com, direct
+  - DOMAIN-SUFFIX, qiyoujiage.com, direct
+  - DOMAIN-SUFFIX, zhuying.com, direct
+  - DOMAIN-SUFFIX, ai.ipix.ink, direct
+  - DOMAIN-SUFFIX, liangxin.xyz, direct
+  - DOMAIN-SUFFIX, 7777699.xyz, direct
+  - DOMAIN-SUFFIX, m1.tohno-0.top, direct
+  - DOMAIN-SUFFIX, 7x24.alwaysdata.net, direct
+  # Apple
+  - GEOSITE, apple, apple
+  # 抖音国内直连
+  - RULE-SET, douyin, direct
+  # TikTok
+  - GEOSITE, tiktok, tiktok
+  # AIGC（国内 AI 直连在前）
+  - RULE-SET, ai-cn, direct
+  - RULE-SET, ai-Muse, aigc
+  - RULE-SET, ai-global, aigc
+  # Crypto
+  - RULE-SET, crypto-exchanges, crypto
+  - RULE-SET, crypto-tools, crypto
+  # Google
+  - GEOSITE, google, google
+  # Media（Twitter / Telegram）
+  - GEOSITE, twitter, media
+  - GEOSITE, telegram, media
+  - GEOIP, telegram, media, no-resolve
+  # Porn（对应 Egern/Rules/porn.yaml 的上游分类）
+  - GEOSITE, category-porn, porn
+  # PayPal
+  - GEOSITE, paypal, paypal
+  # Wise / iFast 走 UK，Maya 走 PH
+  - RULE-SET, wise, uk
+  - RULE-SET, ifast, uk
+  - RULE-SET, maya, ph
+  # 大陆直连
+  - GEOSITE, cn, direct
+  - GEOIP, CN, direct, no-resolve
+  # 兜底
+  - MATCH, proxy

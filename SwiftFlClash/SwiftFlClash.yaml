@@ -1,0 +1,410 @@
+# SwiftFlClash 配置（mihomo / Clash YAML，参照 Egern/Egern.yaml 的策略组与分流顺序移植）
+# URL: https://raw.githubusercontent.com/ijmu/Tools/main/SwiftFlClash/SwiftFlClash.yaml
+#
+# 使用方法：把下方 proxy-providers.Sub.url 的「订阅地址」换成自己的订阅链接，
+# 再在 SwiftFlClash 里添加本配置（App 内添加，暂不支持 clash:// 链接导入）。
+# 订阅链接不要提交回公开仓库。
+#
+# 与 Egern 的差异（客户端能力不同，非遗漏）：
+# - Egern 的 smart 组在 mihomo 稳定内核无等价类型，Auto 与地区组改用 url-test
+#   （300 秒测速、50ms 容差），手动选择组保持不变。
+# - Egern 的 SSID 规则（Office Wi-Fi / MLGS_5G 直连）mihomo 无等价写法，未移植。
+# - Egern 的 Tailscale 出站（Magpie）与 Modules/Widgets 未移植：
+#   模块在 SwiftFlClash 里单独导入（支持 Surge/Loon/Quantumult X/Stash 模块）。
+# - Egern 格式的远程规则集（Apple/Google/Twitter/Telegram/TikTok/PayPal/China/Porn）
+#   改用 mihomo 内置 GEOSITE 分类，避免引用不兼容的 Egern YAML。
+mixed-port: 7890
+allow-lan: true
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+find-process-mode: 'off'
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+# Geo 数据（与 Egern 模板同源 Loyalsoldier GeoIP）
+geodata-mode: true
+geo-auto-update: true
+geo-update-interval: 24
+geox-url:
+  geoip: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country-without-asn.mmdb
+  geosite: https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat
+  mmdb: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country-without-asn.mmdb
+  asn: https://raw.githubusercontent.com/Loyalsoldier/geoip/release/GeoLite2-ASN.mmdb
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - '+.lan'
+    - '+.local'
+    - '+.localdomain'
+    - '+.home.arpa'
+    - '+.msftconnecttest.com'
+    - '+.msftncsi.com'
+    - 'time.*.com'
+    - 'time.*.gov'
+    - 'time.*.apple.com'
+    - 'ntp.*.com'
+    - '+.pool.ntp.org'
+    - 'stun.*.*'
+    - 'stun.*.*.*'
+    - '+.stun.*.*'
+    - '+.stun.*.*.*'
+    - '+.stun.*.*.*.*'
+    - 'localhost.ptlogin2.qq.com'
+    - '+.music.163.com'
+    - '+.126.net'
+    - '+.srv.nintendo.net'
+    - '+.stun.playstation.net'
+    - 'xbox.*.microsoft.com'
+    - '+.xboxlive.com'
+    - '+.battlenet.com.cn'
+    - '+.wotgame.cn'
+    - '+.wggames.cn'
+    - '+.wowsgame.cn'
+    - '+.wargaming.net'
+  respect-rules: true
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  nameserver-policy:
+    'geosite:cn,private':
+      - https://dns.alidns.com/dns-query
+      - https://doh.pub/dns-query
+  nameserver:
+    - https://1.1.1.1/dns-query#PROXY
+    - https://8.8.8.8/dns-query#PROXY
+
+sniffer:
+  enable: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - 'Mijia Cloud'
+    - '+.apple.com'
+    - '+.icloud.com'
+
+# 订阅（占位符，导入前替换；过滤规则与 Egern 的 Sub 组一致）
+proxy-providers:
+  Sub:
+    type: http
+    url: '订阅地址'
+    path: ./providers/sub.yaml
+    interval: 10800
+    exclude-filter: '(套餐|订阅|到期|重置|剩余|续费|客户端|支持|流量|频道|官网|网址|时间|应急|过期|有效|失联|公告|群)'
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+      lazy: true
+
+# 策略组与 Egern 一一对应：Sub / Auto / PROXY / Apple / AIGC / Crypto /
+# Google / Media / PayPal / Porn / TikTok / HK / US / TW / JP / SG / UK / DE / PH / TR / NG
+proxy-groups:
+  - name: Sub
+    type: select
+    use: [Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/mcdonalds.png
+
+  - name: Auto
+    type: url-test
+    use: [Sub]
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/05icon/lightning(3).png
+
+  - name: PROXY
+    type: select
+    proxies: [Auto, HK, US, TW, JP, Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/05icon/rocket(1).png
+
+  - name: Apple
+    type: select
+    proxies: [DIRECT, PROXY, Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/03CNSoft/apple.png
+
+  - name: AIGC
+    type: select
+    proxies: [US, JP, SG]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/claude(1).png
+
+  - name: Crypto
+    type: select
+    proxies: [TW, JP, SG]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/Bitcoin.png
+
+  - name: Google
+    type: select
+    proxies: [PROXY, HK, US, Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/google(1).png
+
+  - name: Media
+    type: select
+    proxies: [PROXY, HK, US, JP, Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/twitter.png
+
+  - name: PayPal
+    type: select
+    proxies: [DIRECT, HK, US, UK, DE]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/paypal(2).png
+
+  - name: Porn
+    type: select
+    proxies: [REJECT, JP, PROXY, Sub]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/pear.png
+
+  - name: TikTok
+    type: select
+    proxies: [US]
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/tiktok.png
+
+  - name: HK
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇭🇰|香港|Hong Kong|HongKong|\bHK\b|\bHKG\b|hong'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Hongkong(2).png
+
+  - name: US
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇺🇸|美国|United States|UnitedStates|\bUS\b|\bUSA\b|america|states|美'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/US(1).png
+
+  - name: TW
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇹🇼|台湾|Taiwan|TaiWan|\bTW\b|\bTWN\b|\bTPE\b|taiwan|台北'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/taiwan(2).png
+
+  - name: JP
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇯🇵|日本|Japan|\bJP\b|\bJPN\b|\bNRT\b|\bHND\b|\bKIX\b|tokyo|osaka|东京|大阪'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Japan(1).png
+
+  - name: SG
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇸🇬|新加坡|Singapore|\bSG\b|\bSGP\b|\bSIN\b|singapore|狮城'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/singapore(2).png
+
+  - name: UK
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇬🇧|英国|United Kingdom|UnitedKingdom|\bUK\b|\bGBR\b|britain|kingdom|london|伦敦'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/UnitedKingdom.png
+
+  - name: DE
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇩🇪|德国|Germany|\bDE\b|\bDEU\b|german|frankfurt|法兰克福|柏林'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Germany.png
+
+  - name: PH
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇵🇭|菲律宾|Philippines|\bPH\b|\bPHL\b|philippin|manila|马尼拉'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/RepublicofthePhilippines(1).png
+
+  - name: TR
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇹🇷|土耳其|Turkey|\bTR\b|\bTUR\b|turk|istanbul|伊斯坦布尔'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/Turkey.png
+
+  - name: NG
+    type: url-test
+    use: [Sub]
+    filter: '(?i)🇳🇬|尼日利亚|Nigeria|\bNG\b|\bNGA\b|nigeria|lagos|拉各斯'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+    hidden: true
+    icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/01Country/FederalRepublicofNigeria.png
+
+# 远程规则集：Surge 经典格式 .list 以 classical/text 解析，
+# 与 Egern 模板引用的同一批上游保持一致。
+rule-providers:
+  douyin:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/deli99886-glitch/egern-douyin@main/douyin-cn-direct.list
+    path: ./ruleset/douyin.list
+    interval: 86400
+  ai-cn:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/surge/cn.list
+    path: ./ruleset/ai-cn.list
+    interval: 86400
+  ai-Muse:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/lixi333/muse-rules/main/MuseAI-merged.list
+    path: ./ruleset/ai-claude.list
+    interval: 86400
+  ai-global:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/surge/global.list
+    path: ./ruleset/ai-global.list
+    interval: 86400
+  crypto-exchanges:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/carlleilzj/surge-crypto-rules/main/rules/CryptoExchanges.list
+    path: ./ruleset/crypto-exchanges.list
+    interval: 86400
+  crypto-tools:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/carlleilzj/surge-crypto-rules/main/rules/CryptoTools.list
+    path: ./ruleset/crypto-tools.list
+    interval: 86400
+  wise:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/Wise.list
+    path: ./ruleset/wise.list
+    interval: 86400
+  ifast:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/LeiyuG/Surge/refs/heads/main/rules/iFast.list
+    path: ./ruleset/ifast.list
+    interval: 86400
+  maya:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/LeiyuG/Surge/main/rules/Maya.list
+    path: ./ruleset/maya.list
+    interval: 86400
+
+# 规则顺序与 Egern/Egern.yaml 一致（SSID 规则除外，见文件头说明）。
+rules:
+  # Tailscale 直连（对应 Egern 的 Tailscale-Direct 规则集）
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  - DOMAIN-SUFFIX,tailscale.com,DIRECT
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  # 反诈 / 跳过农行 VPN 检测
+  - DOMAIN-KEYWORD,96110,REJECT
+  - DOMAIN-SUFFIX,gjfzpt.cn,REJECT
+  - DOMAIN,msmp.abchina.com.cn,REJECT
+  # 自用直连（对应 Egern/Rules/Direct_Own.yaml，内联以免引用 Egern 格式）
+  - DOMAIN-SUFFIX,egernlicense.com,DIRECT
+  - DOMAIN-SUFFIX,surge-activation.com,DIRECT
+  - DOMAIN-SUFFIX,cdn.jsdelivr.net,DIRECT
+  - DOMAIN-SUFFIX,rilipro.com,DIRECT
+  - DOMAIN-SUFFIX,qiyoujiage.com,DIRECT
+  - DOMAIN-SUFFIX,zhuying.com,DIRECT
+  - DOMAIN-SUFFIX,ai.ipix.ink,DIRECT
+  - DOMAIN-SUFFIX,liangxin.xyz,DIRECT
+  - DOMAIN-SUFFIX,7777699.xyz,DIRECT
+  - DOMAIN-SUFFIX,m1.tohno-0.top,DIRECT
+  - DOMAIN-SUFFIX,7x24.alwaysdata.net,DIRECT
+  # Apple
+  - GEOSITE,apple,Apple
+  # 抖音国内直连
+  - RULE-SET,douyin,DIRECT
+  # TikTok
+  - GEOSITE,tiktok,TikTok
+  # AIGC（国内 AI 直连在前）
+  - RULE-SET,ai-cn,DIRECT
+  - RULE-SET,ai-Muse,AIGC
+  - RULE-SET,ai-global,AIGC
+  # Crypto
+  - RULE-SET,crypto-exchanges,Crypto
+  - RULE-SET,crypto-tools,Crypto
+  # Google
+  - GEOSITE,google,Google
+  # Media（Twitter / Telegram）
+  - GEOSITE,twitter,Media
+  - GEOSITE,telegram,Media
+  - GEOIP,telegram,Media,no-resolve
+  # Porn（对应 Egern/Rules/porn.yaml 的上游分类）
+  - GEOSITE,category-porn,Porn
+  # PayPal
+  - GEOSITE,paypal,PayPal
+  # Wise / iFast 走 UK，Maya 走 PH
+  - RULE-SET,wise,UK
+  - RULE-SET,ifast,UK
+  - RULE-SET,maya,PH
+  # 大陆直连
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT,no-resolve
+  # 兜底
+  - MATCH,PROXY
