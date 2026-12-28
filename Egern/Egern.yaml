@@ -302,11 +302,6 @@ rules:
     update_interval: 86400
     disabled: false
 - rule_set:
-    match: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Rules/porn.yaml
-    policy: Porn
-    update_interval: 86400
-    disabled: false
-- rule_set:
     match: https://github.com/QuixoticHeart/rule-set/raw/refs/heads/ruleset/egern/paypal.yaml
     policy: PayPal
     update_interval: 86400
