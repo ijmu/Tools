@@ -1,0 +1,50 @@
+# 订阅：https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Modules/liuren-liuyao.yaml
+# 在 Egern 中添加并启用此模块，主屏幕选择中号「小六壬 · 六爻」。
+# 和两个原组件相互独立。不需要同时启用原组件，持卦记录互不影响。
+# 左：农历月、日、时辰起课，实心圆标为落宫。右：三钱法，金色为动爻。
+# 中号显示主断节选，长文以省略号标识；大号展开占断。刷新时间由系统调度。
+name: 小六壬 · 六爻
+description: 左侧六宫与落宫断语，右侧本卦、之卦与动爻。中号双栏，离线计算，默认每时辰一卦。
+author: Minis
+homepage: https://github.com/ijmu/Tools/blob/main/Egern/Modules/liuren-liuyao.yaml
+icon: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Icons/Xiaoliuren.png
+
+env_schema:
+  HOLD_HOURS:
+    name: 六爻持卦
+    description: shichen=每个时辰一卦，0=每次刷新起卦，正数=持卦小时数（从起卦时算起）
+    default_value: "shichen"
+  REFRESH_MIN:
+    name: 额外刷新间隔
+    description: 仅在持卦设为 0 时生效；0=仅随时辰和日期更新，正数=分钟（最短 5 分钟）
+    default_value: "0"
+  ZI_ROLLOVER:
+    name: 小六壬子时换日
+    description: 0=午夜换日，1=23 点换日
+    default_value: "0"
+    options: ["0", "1"]
+  THEME:
+    name: 主题
+    description: auto=跟随系统明暗，ink=墨色，paper=宣纸
+    default_value: auto
+    options: [auto, ink, paper]
+  SHOW_MEANING:
+    name: 落宫断语全诗
+    description: 大号及超大号显示全诗（1=显示，0=隐藏）
+    default_value: "1"
+    options: ["1", "0"]
+  PLAINBG:
+    name: 纯色背景
+    description: 0=整幅渐变，1=纯色
+    default_value: "0"
+    options: ["0", "1"]
+
+scriptings:
+  - generic:
+      name: 小六壬 · 六爻
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/liuren-liuyao.js
+      timeout: 30
+
+widgets:
+  - name: 小六壬 · 六爻
+    script_name: 小六壬 · 六爻
