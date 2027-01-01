@@ -1,7 +1,7 @@
 /**
  * 小六壬 · 六爻 | Egern generic，单入口，无网络、无外部依赖。
  * 算法与原组件 xiaoliuren.js / liuyao.js 同源；独立缓存，不调用原组件。
- * 一次读取时钟。默认同一时辰共用一卦，跨午夜只按子时换日规则更新农历。
+ * 默认每次执行重起六爻；可选按时辰或时长持卦。小六壬始终按本地时钟起课。
  */
 // 1900–2100 农历编码表（16 位：闰月月份 + 12 个大小月 + 闰月天数）
 const LUNAR_INFO = [
@@ -274,26 +274,35 @@ const timeOf = d => two(d.getHours()) + ':' + two(d.getMinutes());
 
 function draw(ctx, now, boundary) {
   const env = ctx.env || {}, t = now.getTime();
-  const hours = parseFloat(env.HOLD_HOURS);
-  const byWatch = !Number.isFinite(hours) || hours < 0;
-  const keep = byWatch || hours > 0;
-  const valid = c => c && Number.isFinite(c.t) && c.t <= t && Array.isArray(c.v) && c.v.length === 6 &&
-    c.v.every(x => x === 6 || x === 7 || x === 8 || x === 9) &&
-    (byWatch ? nextShichenTime(new Date(c.t)).getTime() === boundary : t - c.t < hours * 3600000);
+  const pref = String(env.HOLD_HOURS ?? '0').trim().toLowerCase();
+  const byWatch = pref === 'shichen';
+  const hours = Number(pref);
+  const duration = Number.isFinite(hours) && hours > 0 ? Math.max(1, Math.round(hours * 3600000)) : 0;
+  const mode = byWatch ? 'shichen' : duration;
+  // 默认不读写持卦缓存，也不让另一种持卦策略的旧记录覆盖新设置。
   let saved;
-  if (keep) {
+  if (mode) {
     try { saved = ctx.storage.getJSON(KEY); } catch (_) {}
+    if (!saved || saved.mode !== mode || !Number.isFinite(saved.t) || saved.t > t ||
+        !Array.isArray(saved.v) || saved.v.length !== 6 ||
+        !saved.v.every(x => x === 6 || x === 7 || x === 8 || x === 9) ||
+        (byWatch ? nextShichenTime(new Date(saved.t)).getTime() !== boundary : t >= saved.t + duration)) {
+      saved = null;
+    }
   }
-  if (!valid(saved)) {
-    saved = { t, v: Array.from({length: 6}, coinLine) };
-    if (keep) {
+  if (!saved) {
+    saved = { t, v: Array.from({length: 6}, coinLine), mode };
+    if (mode) {
       try { ctx.storage.setJSON(KEY, saved); } catch (_) {}
     }
   }
   let next = boundary;
-  if (hours > 0) next = Math.min(next, saved.t + hours * 3600000);
-  const mins = parseFloat(env.REFRESH_MIN);
-  if (hours === 0 && mins > 0) next = Math.min(next, t + Math.max(5, mins) * 60000);
+  if (duration) next = Math.min(next, saved.t + duration);
+  if (!mode) {
+    const raw = String(env.REFRESH_MIN ?? '').trim();
+    const mins = raw && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? Number(raw) : 30;
+    if (mins) next = Math.min(next, t + Math.max(5, mins) * 60000);
+  }
   // 默认子时不换日，23 点与 0 点的月、日宫可能不同，但仍属同一个子时。
   if (now.getHours() === 23 && String(env.ZI_ROLLOVER) !== '1') {
     const midnight = new Date(t);

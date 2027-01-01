@@ -4,7 +4,7 @@
 # 左：农历月、日、时辰起课，实心圆标为落宫。右：三钱法，金色为动爻。
 # 中号显示主断节选，长文以省略号标识；大号展开占断。刷新时间由系统调度。
 name: 小六壬 · 六爻
-description: 左侧六宫与落宫断语，右侧本卦、之卦与动爻。中号双栏，离线计算，默认每时辰一卦。
+description: 小六壬按时辰起课，六爻默认每次执行重新起卦。中号双栏，离线计算。
 author: Minis
 homepage: https://github.com/ijmu/Tools/blob/main/Egern/Modules/liuren-liuyao.yaml
 icon: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Icons/Xiaoliuren.png
@@ -13,11 +13,11 @@ env_schema:
   HOLD_HOURS:
     name: 六爻持卦
     description: shichen=每个时辰一卦，0=每次刷新起卦，正数=持卦小时数（从起卦时算起）
-    default_value: "shichen"
-  REFRESH_MIN:
-    name: 额外刷新间隔
-    description: 仅在持卦设为 0 时生效；0=仅随时辰和日期更新，正数=分钟（最短 5 分钟）
     default_value: "0"
+  REFRESH_MIN:
+    name: 六爻刷新间隔（分钟）
+    description: 持卦为 0 时生效；默认 30，最短 5，填 0 不额外唤醒。时辰或日期变化会优先申请刷新。
+    default_value: "30"
   ZI_ROLLOVER:
     name: 小六壬子时换日
     description: 0=午夜换日，1=23 点换日
@@ -42,7 +42,7 @@ env_schema:
 scriptings:
   - generic:
       name: 小六壬 · 六爻
-      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/liuren-liuyao.js
+      script_url: https://raw.githubusercontent.com/ijmu/Tools/main/Egern/Scripts/liuren-liuyao.js?v=20270101b
       timeout: 30
 
 widgets:
